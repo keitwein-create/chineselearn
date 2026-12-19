@@ -3,6 +3,13 @@
    Меняется редко. Для новых уроков обычно не нужно.
    ============================================================ */
 
+function emptyTabHtml(title, text) {
+  return `<div class="extra-wrap"><div class="empty-state">
+    <div class="empty-title">${title}</div>
+    <div class="empty-sub">Пока что здесь ничего нет.<br>${text}</div>
+  </div></div>`;
+}
+
 /* ---------- Числа: тренажёр ---------- */
 let numQuiz = null;
 function newNumQuizQuestion() {
@@ -176,6 +183,10 @@ function renderPinyinQuiz() {
 }
 
 function renderPinyinTab(box) {
+  if (!state.doneLessons.includes(0)) {
+    box.innerHTML = emptyTabHtml("Пиньинь", "Пройдите Урок 1 — и здесь появятся тоны, правила постановки знаков тона, инициали, финали и тренажёр тонов.");
+    return;
+  }
   box.innerHTML = `
     <div class="extra-wrap">
       <div class="numbers-card">
@@ -269,11 +280,16 @@ function renderPinyinTab(box) {
 
 /* ---------- Фразы ---------- */
 function renderPhrasesTab(box) {
+  const unlocked = phraseGroups.filter(g => state.doneLessons.includes(g.lesson));
+  if (!unlocked.length) {
+    box.innerHTML = emptyTabHtml("Фразы", "Пройдите первый урок — и здесь появятся готовые фразы для общения из пройденных уроков.");
+    return;
+  }
   box.innerHTML = `<div class="extra-wrap">
     <div class="numbers-card">
       <h3>Фразы для общения</h3>
-      <p class="sub" style="margin:-4px 0 6px">Готовые фразы из уроков 1–6: слушайте и повторяйте.</p>
-      ${phraseGroups.map(g => `
+      <p class="sub" style="margin:-4px 0 6px">Фразы из пройденных уроков: слушайте и повторяйте.</p>
+      ${unlocked.map(g => `
         <div class="grammar-lesson">${g.title}</div>
         ${g.items.map(it => `
           <div class="phrase-row">
@@ -293,9 +309,13 @@ function renderPhrasesTab(box) {
 /* ---------- Грамматика ---------- */
 function renderGrammarTab(box) {
   const doneSet = new Set(state.doneLessons);
+  const unlocked = grammarRules.filter(r => doneSet.has(r.lesson));
+  if (!unlocked.length) {
+    box.innerHTML = emptyTabHtml("Грамматика", "Пройдите первый урок — и здесь появятся грамматические правила из пройденных уроков.");
+    return;
+  }
   const byLesson = {};
-  grammarRules.forEach(r => {
-    if (!doneSet.has(r.lesson)) return;
+  unlocked.forEach(r => {
     if (!byLesson[r.lesson]) byLesson[r.lesson] = [];
     byLesson[r.lesson].push(r);
   });
@@ -325,11 +345,30 @@ function renderGrammarTab(box) {
 
 /* ---------- Ключи (радикалы) ---------- */
 function renderRadicalsTab(box) {
+  const knownLessons = getKnownLessons();
+  if (!knownLessons.length) {
+    box.innerHTML = emptyTabHtml("Ключи (部首)", "Пройдите первый урок — и здесь появятся ключи и примеры из выученных слов.");
+    return;
+  }
+  const knownWords = [];
+  knownLessons.forEach(idx => {
+    (data[lessons[idx].kind].words || []).forEach(w => knownWords.push(w));
+  });
+  const filteredRadicals = radicalsData.map(r => {
+    const ex = r.ex.filter(e => knownWords.some(w => w[0] === e[0] || (e[0].length === 1 && w[0].includes(e[0]))));
+    return { ...r, ex };
+  }).filter(r => r.ex.length > 0);
+
+  if (!filteredRadicals.length) {
+    box.innerHTML = emptyTabHtml("Ключи (部首)", "Пройдите первый урок — и здесь появятся ключи и примеры из выученных слов.");
+    return;
+  }
+
   box.innerHTML = `<div class="extra-wrap">
     <div class="numbers-card">
       <h3>Ключи (部首)</h3>
-      <p class="sub" style="margin:-4px 0 8px">Ключ — повторяющийся элемент иероглифа. Он часто подсказывает значение или произношение. Вот самые частые ключи из ваших уроков.</p>
-      <div class="rad-grid">${radicalsData.map(r => `<div class="rad-card">
+      <p class="sub" style="margin:-4px 0 8px">Ключ — повторяющийся элемент иероглифа. Здесь показаны ключи и примеры из уже выученных слов.</p>
+      <div class="rad-grid">${filteredRadicals.map(r => `<div class="rad-card">
         <div class="rad-char">${r.r}</div>
         <div class="rad-name">${r.name}</div>
         ${r.ex.map(e => `<div class="rad-ex"><b>${e[0]}</b> <span>${e[1]}</span> — ${e[2]} <button class="play" data-say="${e[0]}">▶</button></div>`).join("")}
@@ -413,6 +452,10 @@ function renderDictResults() {
 
 function renderDictionaryTab(box) {
   const known = getKnownLessons();
+  if (!known.length) {
+    box.innerHTML = emptyTabHtml("Словарь", "Пройдите первый урок — и его слова автоматически появятся в словаре.");
+    return;
+  }
   const totalKnown = known.reduce((s, idx) => s + (data[lessons[idx].kind].words || []).length, 0);
   if (dictLessonFilter !== "all" && !known.includes(dictLessonFilter)) dictLessonFilter = "all";
 
@@ -452,15 +495,11 @@ function renderHomeTabs() {
   const box = $("homeTabs");
   if (!box) return;
   box.innerHTML = getTabs().map(t =>
-    `<button class="home-tab ${state.homeTab === t.id ? "active" : ""} ${t.locked ? "locked" : ""}" data-tab="${t.id}">${t.locked ? "🔒 " : ""}${t.label}</button>`
+    `<button class="home-tab ${state.homeTab === t.id ? "active" : ""}" data-tab="${t.id}">${t.label}</button>`
   ).join("");
   box.querySelectorAll(".home-tab").forEach(b => b.onclick = () => {
     const t = getTabs().find(x => x.id === b.dataset.tab);
     if (!t) return;
-    if (t.locked) {
-      showToast(`Вкладка откроется ${t.lockText}`);
-      return;
-    }
     state.homeTab = t.id;
     saveSession();
     render();
@@ -480,8 +519,6 @@ function renderExtraTab(tab) {
 
 /* ---------- Главная ---------- */
 function renderHome() {
-  if (isTabLocked(state.homeTab)) state.homeTab = "course";
-
   const total = courseItems.length;
   const dc = state.doneLessons.length + state.doneCheckpoints.length;
   const pct = total ? Math.round(dc / total * 100) : 0;
