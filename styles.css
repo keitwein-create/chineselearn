@@ -27,8 +27,7 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .home-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(94px,1fr));gap:6px;margin-bottom:14px}
 .home-tab{background:#fff0f4;color:#627168;padding:9px 8px;border-radius:12px;font-size:12.5px;font-weight:650;text-align:center;border:1px solid transparent;line-height:1.2;min-height:42px;display:flex;align-items:center;justify-content:center;gap:4px}
 .home-tab.active{background:var(--green);color:#fff}
-.home-tab:not(.active):not(.locked):hover{background:#fdeaf0;border-color:var(--line)}
-.home-tab.locked{opacity:.58}
+.home-tab:not(.active):hover{background:#fdeaf0;border-color:var(--line)}
 
 .course-list{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .course-item{width:100%;max-width:100%;min-width:0;min-height:80px;display:flex;align-items:center;gap:12px;text-align:left;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:16px;padding:11px 14px;box-shadow:var(--shadow);transition:background .15s, border-color .15s, transform .1s;overflow:hidden}
@@ -67,6 +66,10 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .num-answer.correct{background:#eaf7ef;border-color:#78b58c;color:#26382d}
 .num-answer.wrong{background:#fff0f1;border-color:#d98970;color:#542b35}
 .num-quiz-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+
+.empty-state{background:#fff;border:1px dashed var(--line);border-radius:18px;padding:28px 18px;text-align:center;color:var(--muted);box-shadow:var(--shadow)}
+.empty-state .empty-title{font-weight:800;color:var(--ink);font-size:16px;margin-bottom:6px}
+.empty-state .empty-sub{font-size:13px;line-height:1.55}
 
 .tone-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px}
 .tone-tile{background:#fff8fa;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
