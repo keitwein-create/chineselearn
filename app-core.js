@@ -71,25 +71,11 @@ const totalCheckpoints = courseItems.filter(it => it.type === "checkpoint").leng
 /* ---------- Вкладки главной ---------- */
 const HOME_TAB_IDS = ["course","numbers","pinyin","phrases","grammar","radicals","dictionary"];
 
-function isTabLocked(id) {
-  if (id === "pinyin") return !state.doneLessons.includes(0);        // после Урока 1
-  if (id === "phrases") return !state.doneLessons.includes(3);       // после Урока 4
-  if (id === "grammar") return !state.doneCheckpoints.includes(1);   // после К/Р 1–2
-  if (id === "radicals") return !state.doneCheckpoints.includes(2);  // после К/Р 3–4
-  if (id === "dictionary") return !state.doneLessons.includes(0);    // после Урока 1
-  return false;
-}
-function tabLockText(id) {
-  if (id === "pinyin") return "после Урока 1";
-  if (id === "phrases") return "после Урока 4";
-  if (id === "grammar") return "после Контрольной 1–2";
-  if (id === "radicals") return "после Контрольной 3–4";
-  if (id === "dictionary") return "после Урока 1";
-  return "";
-}
+function isTabLocked() { return false; }
+
 function getTabs() {
   const labels = {course:"Курс", numbers:"Цифры", pinyin:"Пиньинь", phrases:"Фразы", grammar:"Грамматика", radicals:"Ключи", dictionary:"Словарь"};
-  return HOME_TAB_IDS.map(id => ({ id, label: labels[id], locked: isTabLocked(id), lockText: tabLockText(id) }));
+  return HOME_TAB_IDS.map(id => ({ id, label: labels[id], locked: false }));
 }
 
 /* ---------- Состояние / localStorage ---------- */
