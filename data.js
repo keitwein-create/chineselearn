@@ -2,7 +2,7 @@
    data.js — ВСЕ ДАННЫЕ КУРСА
    ============================================================ */
 
-const CONTENT_VERSION = 16;
+const CONTENT_VERSION = 17;
 
 const lessons=[
  {name:"Урок 1",title:"你好",desc:"Приветствия, обращение по имени, частицы 吗 и 呢, слова 很 и 也.",kind:"l1"},
@@ -57,11 +57,11 @@ l1: {
   { type:"build", prompt:"А ты?", expected:"你呢", tiles:["你","呢","吗","我"] },
   { type:"build", prompt:"Тоже хорошо.", expected:"也很好", tiles:["也","很","好","不"] }
  ],
- extraBuild: [
-  { type:"build", prompt:"Ты тоже очень хороший.", expected:"你也很好", tiles:["你","也","很","好","我","吗"] },
-  { type:"build", prompt:"Я тоже очень хороший.", expected:"我也很好", tiles:["我","也","很","好","你","呢"] },
-  { type:"build", prompt:"Ты очень хороший?", expected:"你很好吗", tiles:["你","很","好","吗","我"] },
-  { type:"build", prompt:"Я не очень хороший.", expected:"我不好", tiles:["我","不","好","很","你"] }
+  extraBuild: [
+  { type:"build", prompt:"У тебя тоже всё хорошо.", expected:"你也很好", tiles:["你","也","很","好","我","吗"] },
+  { type:"build", prompt:"У меня тоже всё хорошо.", expected:"我也很好", tiles:["我","也","很","好","你","呢"] },
+  { type:"build", prompt:"У тебя всё хорошо?", expected:"你很好吗", tiles:["你","很","好","吗","我"] },
+  { type:"build", prompt:"Мне не очень хорошо.", expected:"我不好", tiles:["我","不","好","很","你"] }
  ]
 },
 l2: {
@@ -120,7 +120,7 @@ l2: {
   { type:"build", prompt:"Мама и папа очень заняты.", expected:"爸爸妈妈很忙", tiles:["爸爸","妈妈","很","忙","都"] },
   { type:"build", prompt:"Мы не пьём кофе.", expected:"我们不喝咖啡", tiles:["我们","不","喝","咖啡","都"] },
   { type:"build", prompt:"Он тоже хочет кофе.", expected:"他也要咖啡", tiles:["他","也","要","咖啡","不"] },
-  { type:"build", prompt:"Они оба очень хорошие.", expected:"他们都很好", tiles:["他们","都","很","好","不"] }
+  { type:"build", prompt:"У них обоих всё хорошо.", expected:"他们都很好", tiles:["他们","都","很","好","不"] }
  ]
 },
 l3: {
