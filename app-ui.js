@@ -1,6 +1,5 @@
 /* ============================================================
-   app-ui.js — рендер интерфейса: вкладки, страницы, тесты
-   Меняется редко. Для новых уроков обычно не нужно.
+   app-ui.js — рендер интерфейса
    ============================================================ */
 
 function emptyTabHtml(title, text) {
@@ -10,7 +9,7 @@ function emptyTabHtml(title, text) {
   </div></div>`;
 }
 
-/* ---------- Числа: тренажёр ---------- */
+/* ---------- Числа ---------- */
 let numQuiz = null;
 function newNumQuizQuestion() {
   const types = ["num-to-hz", "hz-to-num"];
@@ -345,7 +344,7 @@ function renderGrammarTab(box) {
 
 /* ---------- Прописи + ключи ---------- */
 const WRITE_FONT = '"PingFang SC","Noto Sans CJK SC","Microsoft YaHei","SimHei",sans-serif';
-let writeMode = "trace"; // trace | memory
+let writeMode = "trace";
 let writeSelectedIdx = 0;
 
 function renderWritingTab(box) {
@@ -449,7 +448,6 @@ function renderWritingTab(box) {
     bgCtx.font = `bold 175px ${WRITE_FONT}`;
     bgCtx.textAlign = "center";
     bgCtx.textBaseline = "middle";
-    // Силуэт: лёгкая заливка + хорошо заметный контур
     bgCtx.fillStyle = "#fbe3ec";
     bgCtx.fillText(char, w / 2, h / 2 + 8);
     bgCtx.lineWidth = 2;
@@ -526,7 +524,7 @@ function renderWritingTab(box) {
   }
 
   function buildReferenceMask(char) {
-    const G = 56; // сетка 56×56 для сравнения
+    const G = 56;
     const ref = document.createElement("canvas");
     ref.width = G; ref.height = G;
     const rctx = ref.getContext("2d");
@@ -545,7 +543,6 @@ function renderWritingTab(box) {
         if (a > 20) { mask[y][x] = true; refCount++; }
       }
     }
-    // Расширяем маску (допуск на разный шрифт и толщину)
     const dil = Array.from({ length: G }, () => new Array(G).fill(false));
     const R = 2;
     for (let y = 0; y < G; y++) {
@@ -596,8 +593,7 @@ function renderWritingTab(box) {
         return;
       }
 
-      const precision = userOnRef / userPixels; // сколько штрихов попало по контуру
-      // recall: какая часть образца покрыта
+      const precision = userOnRef / userPixels;
       let covered = 0;
       const R = 2;
       for (let y = 0; y < G; y++) {
@@ -614,8 +610,6 @@ function renderWritingTab(box) {
         }
       }
       const recall = ref.refCount ? covered / ref.refCount : 0;
-
-      // Штраф за слишком жирное/сплошное закрашивание
       const density = userPixels / (G * G);
       const densityPenalty = density > 0.35 ? 0.7 : 1;
 
@@ -969,57 +963,81 @@ function renderItem() {
     }
 
     if (state.stage === "quiz") {
-      const qs = lp.quiz;
+      const qs = ensureLessonQuiz(item.idx);
+      const total = qs.questions ? qs.questions.length : 0;
+
       if (qs.completed) {
-        const missing = [];
-        if (!lp.dialogViewed) missing.push(["dialog","Диалоги"]);
-        if (!lp.vocabViewed) missing.push(["vocab","Слова"]);
-        c.innerHTML = `
-          <div class="note">
-            <h3>Тест сдан!</h3>
-            <p>Ваш результат: <b>${qs.correct} из ${d.quiz.length}</b>.</p>
-            ${done
-              ? "<p><b>Урок пройден ✓</b></p>"
-              : missing.length
-                ? `<p>Чтобы урок засчитался, осталось завершить этапы: ${missing.map(m => m[1]).join(", ")}.</p>
-                   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-                     ${missing.map(m => `<button class="primary" data-miss="${m[0]}">Перейти: ${m[1]}</button>`).join("")}
-                     <button class="secondary" id="forceFinishBtn">Засчитать все этапы и завершить</button>
-                   </div>`
-                : "<p><b>Урок пройден ✓</b></p>"}
-            <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-              <button class="secondary" id="again">Пройти тест ещё раз</button>
-              <button class="primary" id="backFromQuiz">Вернуться к списку</button>
-            </div>
-          </div>`;
-        document.querySelectorAll("[data-miss]").forEach(b => b.onclick = () => {
-          state.stage = normalizeStage(b.dataset.miss);
-          saveSession();
-          render();
-        });
-        const forceBtn = $("forceFinishBtn");
-        if (forceBtn) {
-          forceBtn.onclick = () => {
-            lp.dialogViewed = true; lp.vocabViewed = true; lp.quizDone = true;
-            completeLessonIfReady(item.idx);
-            goHome(`Урок ${item.idx + 1} пройден! ✓`);
-          };
+        const passed = !!qs.passed;
+        if (!passed) {
+          c.innerHTML = `
+            <div class="note">
+              <h3>Тест не сдан</h3>
+              <p>Правильных ответов: <b>${qs.correct} из ${total}</b>.</p>
+              <p>Нужно не меньше <b>${passThreshold(total)}</b> (70%). Урок пока не засчитан.</p>
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="primary" id="again">Пройти тест ещё раз</button>
+                <button class="secondary" id="backFromQuiz">Вернуться к списку</button>
+              </div>
+            </div>`;
+          $("again").onclick = () => { resetLessonQuiz(item.idx); render(); };
+          $("backFromQuiz").onclick = () => goHome();
+        } else {
+          const missing = [];
+          if (!lp.dialogViewed) missing.push(["dialog","Диалоги"]);
+          if (!lp.vocabViewed) missing.push(["vocab","Слова"]);
+          c.innerHTML = `
+            <div class="note">
+              <h3>Тест сдан!</h3>
+              <p>Ваш результат: <b>${qs.correct} из ${total}</b>.</p>
+              ${done
+                ? "<p><b>Урок пройден ✓</b></p>"
+                : missing.length
+                  ? `<p>Чтобы урок засчитался, осталось завершить этапы: ${missing.map(m => m[1]).join(", ")}.</p>
+                     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+                       ${missing.map(m => `<button class="primary" data-miss="${m[0]}">Перейти: ${m[1]}</button>`).join("")}
+                       <button class="secondary" id="forceFinishBtn">Засчитать все этапы и завершить</button>
+                     </div>`
+                  : "<p><b>Урок пройден ✓</b></p>"}
+              <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+                <button class="secondary" id="again">Пройти тест ещё раз</button>
+                <button class="primary" id="backFromQuiz">Вернуться к списку</button>
+              </div>
+            </div>`;
+          document.querySelectorAll("[data-miss]").forEach(b => b.onclick = () => {
+            state.stage = normalizeStage(b.dataset.miss);
+            saveSession();
+            render();
+          });
+          const forceBtn = $("forceFinishBtn");
+          if (forceBtn) {
+            forceBtn.onclick = () => {
+              lp.dialogViewed = true; lp.vocabViewed = true; lp.quizDone = true;
+              completeLessonIfReady(item.idx);
+              goHome(`Урок ${item.idx + 1} пройден! ✓`);
+            };
+          }
+          $("again").onclick = () => { resetLessonQuiz(item.idx); render(); };
+          $("backFromQuiz").onclick = () => goHome();
         }
-        $("again").onclick = () => {
-          qs.idx = 0; qs.correct = 0; qs.completed = false; qs.answered = false; qs.selected = null; qs.shuffle = null;
-          qs.buildTiles = null; qs.buildSelected = []; qs.buildQuestionIdx = -1;
-          saveSession(); render();
-        };
-        $("backFromQuiz").onclick = () => goHome();
       } else {
-        renderQuizBlock(c, d.quiz, qs, "Завершить урок →", () => {
-          lp.quizDone = true;
+        renderQuizBlock(c, qs.questions, qs, "Завершить урок →", () => {
+          const totalNow = qs.questions.length;
+          const passed = qs.correct >= passThreshold(totalNow);
           qs.completed = true;
-          saveSession();
-          if (isLessonComplete(l.kind)) {
-            completeLessonIfReady(item.idx);
-            goHome(done ? "Урок повторён ✓" : `Урок ${item.idx + 1} пройден! ✓`);
+          qs.passed = passed;
+          qs.total = totalNow;
+          if (passed) {
+            lp.quizDone = true;
+            saveSession();
+            if (isLessonComplete(l.kind)) {
+              completeLessonIfReady(item.idx);
+              goHome(done ? "Урок повторён ✓" : `Урок ${item.idx + 1} пройден! ✓`);
+            } else {
+              render();
+            }
           } else {
+            if (!state.doneLessons.includes(item.idx)) lp.quizDone = false;
+            saveSession();
             render();
           }
         });
@@ -1042,12 +1060,30 @@ function renderItem() {
   $("lessonTabs").innerHTML = "";
 
   if (qs.completed) {
-    const score5 = total ? Math.round((qs.correct / total) * 5 * 10) / 10 : 0;
+    if (!qs.passed) {
+      c.innerHTML = `
+        <div class="note">
+          <h3>Контрольная не сдана</h3>
+          <p>Правильных ответов: <b>${qs.correct} из ${total}</b>.</p>
+          <p>Нужно не меньше <b>${passThreshold(total)}</b> (70%). Контрольная пока не засчитана.</p>
+          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+            <button class="primary" id="againCp">Пройти заново</button>
+            <button class="secondary" id="backFromCp">Вернуться к списку</button>
+          </div>
+        </div>`;
+      $("againCp").onclick = () => {
+        delete state.checkpointProgress[item.cpNum];
+        saveSession();
+        render();
+      };
+      $("backFromCp").onclick = () => goHome();
+      return;
+    }
+
     c.innerHTML = `
       <div class="note">
         <h3>Контрольная завершена!</h3>
-        <p>Ваш балл: <b>${score5} из 5</b></p>
-        <p>Правильных ответов: <b>${qs.correct} из ${total}</b>.</p>
+        <p>Ваш балл: <b>${qs.correct} из ${total}</b></p>
         <p><b>Пройдена ✓</b></p>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="secondary" id="againCp">Пройти заново</button>
@@ -1064,14 +1100,22 @@ function renderItem() {
   }
 
   renderQuizBlock(c, qs.questions, qs, "Завершить контрольную →", () => {
+    const totalNow = qs.questions.length;
+    const passed = qs.correct >= passThreshold(totalNow);
     qs.completed = true;
-    if (!state.doneCheckpoints.includes(item.cpNum)) {
-      state.doneCheckpoints = [...state.doneCheckpoints, item.cpNum];
+    qs.passed = passed;
+    qs.total = totalNow;
+    if (passed) {
+      if (!state.doneCheckpoints.includes(item.cpNum)) {
+        state.doneCheckpoints = [...state.doneCheckpoints, item.cpNum];
+      }
+      state.lastScore = `${qs.correct}/${totalNow}`;
+      saveSession();
+      goHome(`Контрольная ${item.cpNum} пройдена! Балл: ${qs.correct} из ${totalNow} ✓`);
+    } else {
+      saveSession();
+      render();
     }
-    const score5 = total ? Math.round((qs.correct / total) * 5 * 10) / 10 : 0;
-    state.lastScore = `${score5}/5`;
-    saveSession();
-    goHome(`Контрольная ${item.cpNum} пройдена! Балл: ${score5} из 5 ✓`);
   });
 }
 
@@ -1268,7 +1312,7 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
   }
 }
 
-/* ---------- Главный рендер и инициализация ---------- */
+/* ---------- Главный рендер ---------- */
 function render() {
   if (state.view === "home") {
     $("homeView").style.display = "block";
