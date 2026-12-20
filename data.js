@@ -4,9 +4,8 @@
    После добавления урока увеличь CONTENT_VERSION на 1.
    ============================================================ */
 
-const CONTENT_VERSION = 13;
+const CONTENT_VERSION = 14;
 
-/* Список уроков. Порядок важен: задаёт нумерацию и пары для контрольных. */
 const lessons=[
  {name:"Урок 1",title:"你好",desc:"Приветствия, обращение по имени, частицы 吗 и 呢, слова 很 и 也.",kind:"l1"},
  {name:"Урок 2",title:"你忙吗",desc:"Семья и самочувствие, слова 都 и 不, частица 呢, диалог о кофе.",kind:"l2"},
@@ -16,7 +15,6 @@ const lessons=[
  {name:"Урок 6",title:"我们去游泳，好吗",desc:"Погода, планы на сегодня и завтра, приглашение, пекинская опера, время.",kind:"l6"}
 ];
 
-/* Содержимое каждого урока. Ключ (l1, l2...) должен совпадать с kind урока. */
 const data = {
 l1: {
  words: [
@@ -55,7 +53,9 @@ l1: {
   { type:"choice-ru", prompt:"я", options:["你","我","他"], answer:1 },
   { type:"choice-ru", prompt:"А ты?", options:["你好吗？","你呢？","也很好。"], answer:1 },
   { type:"choice-ru", prompt:"очень", options:["很","也","吗"], answer:0 },
-  { type:"write", prompt:"У меня всё хорошо.", expected:"我很好", hint:"Я + очень + хороший" }
+  { type:"write", prompt:"У меня всё хорошо.", expected:"我很好", hint:"Я + очень + хороший" },
+  { type:"build", prompt:"А ты?", expected:"你呢", tiles:["你","呢","吗","我"] },
+  { type:"build", prompt:"Тоже хорошо.", expected:"也很好", tiles:["也","很","好","不"] }
  ]
 },
 l2: {
@@ -106,7 +106,9 @@ l2: {
   { type:"choice-ru", prompt:"все; оба", options:["都","们","也"], answer:0 },
   { type:"choice-ru", prompt:"Ты занят?", options:["你忙吗？","我不忙。","你好吗？"], answer:0 },
   { type:"write", prompt:"Я очень занят.", expected:"我很忙", hint:"Я + очень + занят" },
-  { type:"write", prompt:"Мы все пьём кофе.", expected:"我们都喝咖啡", hint:"Мы + все + пить + кофе" }
+  { type:"write", prompt:"Мы все пьём кофе.", expected:"我们都喝咖啡", hint:"Мы + все + пить + кофе" },
+  { type:"build", prompt:"Я не занят.", expected:"我不忙", tiles:["我","不","忙","很"] },
+  { type:"build", prompt:"Мы все пьём кофе.", expected:"我们都喝咖啡", tiles:["我们","都","喝","咖啡","不"] }
  ]
 },
 l3: {
@@ -160,8 +162,10 @@ l3: {
   { type:"choice-ru", prompt:"врач", options:["老师","医生","朋友"], answer:1 },
   { type:"choice-ru", prompt:"бабушка (по отцу)", options:["奶奶","外婆","妈妈"], answer:0 },
   { type:"choice-ru", prompt:"Он китаец.", options:["他是中国人。","她是哪国人？","那是我们老师。"], answer:0 },
-  { type:"write", prompt:"Это мой друг.", expected:"这是我朋友", hint:"Это + мой + друг" },
-  { type:"write", prompt:"Я не учитель, я врач.", expected:"我不是老师我是医生", hint:"Я + не + учитель + я + врач" }
+  { type:"write", prompt:"Это мой друг.", expected:"这是我朋友", alt:["这是我的朋友"], hint:"Это + мой + друг" },
+  { type:"write", prompt:"Я не учитель, я врач.", expected:"我不是老师我是医生", hint:"Я + не + учитель + я + врач" },
+  { type:"build", prompt:"Это мой друг.", expected:"这是我的朋友", alt:["这是我朋友"], tiles:["这","是","我","的","朋友","那"] },
+  { type:"build", prompt:"Он китаец.", expected:"他是中国人", tiles:["他","是","中国","人","哪"] }
  ]
 },
 l4: {
@@ -225,7 +229,9 @@ l4: {
   { type:"choice-ru", prompt:"учиться; изучать", options:["学习","可以","进来"], answer:0 },
   { type:"choice-ru", prompt:"институт", options:["学院","语言","学生"], answer:0 },
   { type:"write", prompt:"Можно войти?", expected:"可以进来吗", hint:"可以 + входить + вопросительная частица" },
-  { type:"write", prompt:"Я изучаю китайский язык.", expected:"我学习汉语", hint:"Я + изучать + китайский язык" }
+  { type:"write", prompt:"Я изучаю китайский язык.", expected:"我学习汉语", hint:"Я + изучать + китайский язык" },
+  { type:"build", prompt:"Я изучаю китайский язык.", expected:"我学习汉语", tiles:["我","学习","汉语","你","说"] },
+  { type:"build", prompt:"Можно войти?", expected:"可以进来吗", tiles:["可以","进来","吗","请","不"] }
  ]
 },
 l5: {
@@ -293,7 +299,9 @@ l5: {
   { type:"choice-ru", prompt:"Извините", options:["谢谢","对不起","没关系"], answer:1 },
   { type:"choice-ru", prompt:"Где ресторан?", options:["餐厅在哪儿？","这是宿舍吗？","我来晚了。"], answer:0 },
   { type:"write", prompt:"Извините, я опоздал.", expected:"对不起我来晚了", hint:"Извините + я + пришёл + поздно" },
-  { type:"write", prompt:"Скажите, это общежитие?", expected:"请问这是宿舍吗", hint:"Скажите + это + общежитие + вопросительная частица" }
+  { type:"write", prompt:"Скажите, это общежитие?", expected:"请问这是宿舍吗", hint:"Скажите + это + общежитие + вопросительная частица" },
+  { type:"build", prompt:"Извините, я опоздал.", expected:"对不起我来晚了", tiles:["对不起","我","来","晚","了","不"] },
+  { type:"build", prompt:"Где столовая?", expected:"餐厅在哪儿", tiles:["餐厅","在","哪儿","谁","这"] }
  ]
 },
 l6: {
@@ -355,18 +363,18 @@ l6: {
   { type:"choice-ru", prompt:"погода", options:["天气","时间","时候"], answer:0 },
   { type:"choice-ru", prompt:"Пойдём плавать, хорошо?", options:["我们去游泳，好吗？","明天您有时间吗？","昨天的京剧怎么样？"], answer:0 },
   { type:"write", prompt:"Завтра у Вас есть время?", expected:"明天您有时间吗", hint:"Завтра + Вы + иметь + время + вопросительная частица" },
-  { type:"write", prompt:"Сейчас идём, можно?", expected:"现在去可以吗", hint:"Сейчас + идти + можно + вопросительная частица" }
+  { type:"write", prompt:"Сейчас идём, можно?", expected:"现在去可以吗", hint:"Сейчас + идти + можно + вопросительная частица" },
+  { type:"build", prompt:"Завтра у Вас есть время?", expected:"明天您有时间吗", tiles:["明天","您","有","时间","吗","今天"] },
+  { type:"build", prompt:"Пойдём плавать, хорошо?", expected:"我们去游泳好吗", tiles:["我们","去","游泳","好","吗","不"] }
  ]
 }
 };
 
-/* ---------- Числа ---------- */
 const NUM_DIGITS_HZ = ["〇","一","二","三","四","五","六","七","八","九"];
 const NUM_DIGITS_PY = ["líng","yī","èr","sān","sì","wǔ","liù","qī","bā","jiǔ"];
 const CN_NUM_HZ = ["零","一","二","三","四","五","六","七","八","九","十","十一","十二","十三","十四"];
 const CN_NUM_PY = ["líng","yī","èr","sān","sì","wǔ","liù","qī","bā","jiǔ","shí","shí yī","shí èr","shí sān","shí sì"];
 
-/* ---------- Пиньинь: слоги для тренажёра тонов ---------- */
 const TONE_SYLLABLES = [
  {py:"mā", tone:1, hz:"妈"}, {py:"má", tone:2, hz:"麻"}, {py:"mǎ", tone:3, hz:"马"}, {py:"mà", tone:4, hz:"骂"},
  {py:"tā", tone:1, hz:"他"}, {py:"hǎo", tone:3, hz:"好"}, {py:"nǐ", tone:3, hz:"你"}, {py:"wǒ", tone:3, hz:"我"},
@@ -377,7 +385,6 @@ const TONE_SYLLABLES = [
  {py:"hěn", tone:3, hz:"很"}, {py:"yě", tone:3, hz:"也"}, {py:"nǚ", tone:3, hz:"女"}
 ];
 
-/* ---------- Разговорник: группы открываются по мере прохождения уроков ---------- */
 const phraseGroups = [
  {title:"Приветствие и прощание", lesson:0, items:[
    ["你好","nǐ hǎo","здравствуй(те)"],
@@ -424,7 +431,6 @@ const phraseGroups = [
  ]}
 ];
 
-/* ---------- Грамматика ---------- */
 const grammarRules = [
  {lesson:0, title:"Приветствие", formula:"你好 / 您好", ex:"你好！您好！", py:"Nǐ hǎo! Nín hǎo!", ru:"Здравствуй(те)! 您好 — вежливее."},
  {lesson:0, title:"Общий вопрос с 吗", formula:"Утверждение + 吗？", ex:"你好吗？", py:"Nǐ hǎo ma?", ru:"Ты как? / Как дела?"},
@@ -460,7 +466,6 @@ const grammarRules = [
  {lesson:5, title:"恐怕 — «боюсь, что»", formula:"恐怕 + ...", ex:"恐怕不行。", py:"Kǒngpà bù xíng.", ru:"Боюсь, что не получится."}
 ];
 
-/* ---------- Ключи (радикалы) ---------- */
 const radicalsData = [
  {r:"亻", name:"человек", ex:[["你","nǐ","ты"],["他","tā","он"],["们","men","суффикс мн.ч."]]},
  {r:"女", name:"женщина", ex:[["她","tā","она"],["好","hǎo","хороший"],["妈妈","māma","мама"],["奶奶","nǎinai","бабушка"]]},
