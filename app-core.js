@@ -2,6 +2,24 @@
    app-core.js — состояние, утилиты, навигация, контрольные
    ============================================================ */
 
+const THEME_KEY = "han_theme";
+function getSavedTheme() {
+  try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; }
+  catch { return "light"; }
+}
+function applyTheme(theme) {
+  document.documentElement.setAttribute("data-theme", theme);
+  const btn = document.getElementById("themeToggle");
+  if (btn) btn.textContent = theme === "dark" ? "☀️ Светлая" : "🌙 Тёмная";
+}
+function toggleTheme() {
+  const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  const next = cur === "dark" ? "light" : "dark";
+  try { localStorage.setItem(THEME_KEY, next); } catch {}
+  applyTheme(next);
+  if (typeof render === "function") render();
+}
+
 function shuffle(arr) {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -90,9 +108,7 @@ const totalCheckpoints = courseItems.filter(it => it.type === "checkpoint").leng
 
 /* ---------- Вкладки главной ---------- */
 const HOME_TAB_IDS = ["course","numbers","writing","pinyin","phrases","grammar","dictionary"];
-
 function isTabLocked() { return false; }
-
 function getTabs() {
   const labels = {course:"Курс", numbers:"Цифры", writing:"Прописи", pinyin:"Пиньинь", phrases:"Фразы", grammar:"Грамматика", dictionary:"Словарь"};
   return HOME_TAB_IDS.map(id => ({ id, label: labels[id], locked: false }));
@@ -464,3 +480,5 @@ function numToChinese(n) {
   }
   return { hz, py };
 }
+
+applyTheme(getSavedTheme());
