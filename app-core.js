@@ -1,6 +1,5 @@
 /* ============================================================
    app-core.js — состояние, утилиты, навигация, контрольные
-   Меняется редко. Для новых уроков обычно не нужно.
    ============================================================ */
 
 function shuffle(arr) {
@@ -26,6 +25,27 @@ function speak(text) {
     u.lang = "zh-CN";
     speechSynthesis.speak(u);
   } else alert("Озвучка не поддерживается этим браузером.");
+}
+
+function passThreshold(total) {
+  return Math.ceil(total * 0.7);
+}
+
+function freshQuizState() {
+  return {
+    idx: 0,
+    correct: 0,
+    total: 0,
+    completed: false,
+    passed: false,
+    answered: false,
+    selected: null,
+    shuffle: null,
+    questions: null,
+    buildTiles: null,
+    buildSelected: [],
+    buildQuestionIdx: -1
+  };
 }
 
 /* ---------- Слова для «Слова дня» ---------- */
@@ -62,7 +82,7 @@ lessons.forEach((l, i) => {
       lessonIndices:[i - 1, i],
       name:`Контрольная ${i}–${i + 1}`,
       title:`Проверка уроков ${i}–${i + 1}`,
-      desc:`Контрольная по материалам уроков ${i} и ${i + 1} (15 вопросов, балл от 0 до 5).`
+      desc:`Контрольная по материалам уроков ${i} и ${i + 1} (25 вопросов, порог 70%).`
     });
   }
 });
@@ -131,9 +151,12 @@ let state = (() => {
     if (!s.contentVersion || s.contentVersion < CONTENT_VERSION) {
       Object.keys(s.lessonProgress || {}).forEach(kind => {
         const lp = s.lessonProgress[kind];
-        if (lp && lp.quiz && !lp.quiz.completed) {
-          lp.quiz = { idx:0, correct:0, completed:false, answered:false, selected:null, shuffle:null, buildTiles:null, buildSelected:[], buildQuestionIdx:-1 };
-        }
+        if (!lp) return;
+        const idx = lessons.findIndex(l => l.kind === kind);
+        const wasDone = s.doneLessons.includes(idx);
+        lp.quiz = freshQuizState();
+        lp.quizDone = wasDone;
+        if (typeof lp.copyDone === "boolean") delete lp.copyDone;
       });
       s.checkpointProgress = {};
       s.stage = normalizeStage(s.stage);
@@ -148,13 +171,16 @@ function saveSession() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(
 function getLP(kind) {
   if (!state.lessonProgress[kind]) {
     state.lessonProgress[kind] = {
-      dialogViewed: false, vocabViewed: false, quizDone: false,
-      quiz: { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1 }
+      dialogViewed: false,
+      vocabViewed: false,
+      quizDone: false,
+      quiz: freshQuizState()
     };
   }
   const lp = state.lessonProgress[kind];
   if (typeof lp.copyDone === "boolean") delete lp.copyDone;
-  if (!lp.quiz) lp.quiz = { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1 };
+  if (!lp.quiz) lp.quiz = freshQuizState();
+  if (!Array.isArray(lp.quiz.questions)) lp.quiz.questions = null;
   return lp;
 }
 
@@ -180,60 +206,107 @@ function completeLessonIfReady(idx) {
   return state.doneLessons.includes(idx);
 }
 
-/* ---------- Контрольные: пул вопросов ---------- */
-function checkpointPool(lessonIndex) {
+/* ---------- Банк вопросов урока ---------- */
+function buildLessonBank(lessonIndex) {
   const d = data[lessons[lessonIndex].kind];
-  const pool = [...(d.quiz || [])];
-  const existing = new Set(pool.map(q => q.prompt));
+  const pool = [];
+  const seen = new Set();
+
+  const add = (q) => {
+    if (!q || !q.prompt || seen.has(q.prompt)) return;
+    pool.push(q);
+    seen.add(q.prompt);
+  };
+
+  (d.quiz || []).forEach(add);
+  (d.extraBuild || []).forEach(add);
+
   const words = d.words || [];
   words.forEach(([hanzi, pinyin, meaning]) => {
-    if (!existing.has(`Значение слова: ${hanzi}`)) {
-      const distractors = shuffle(words.filter(x => x[0] !== hanzi)).slice(0, 2).map(x => x[2]);
+    const promptMeaning = `Значение слова: ${hanzi}`;
+    if (!seen.has(promptMeaning)) {
+      const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[2] !== meaning)).slice(0, 2).map(x => x[2]);
       if (distractors.length === 2) {
         const options = shuffle([meaning, ...distractors]);
-        pool.push({type:"choice-hanzi", prompt:`Значение слова: ${hanzi}`, options, answer:options.indexOf(meaning)});
+        add({ type:"choice-hanzi", prompt:promptMeaning, options, answer:options.indexOf(meaning) });
       }
     }
-    if (!existing.has(`Как по-китайски: ${meaning}`)) {
-      const distractors = shuffle(words.filter(x => x[0] !== hanzi)).slice(0, 2).map(x => x[0]);
+
+    const promptChinese = `Как по-китайски: ${meaning}`;
+    if (!seen.has(promptChinese)) {
+      const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[2] !== meaning)).slice(0, 2).map(x => x[0]);
       if (distractors.length === 2) {
         const options = shuffle([hanzi, ...distractors]);
-        pool.push({type:"choice-ru", prompt:`Как по-китайски: ${meaning}`, options, answer:options.indexOf(hanzi)});
+        add({ type:"choice-ru", prompt:promptChinese, options, answer:options.indexOf(hanzi) });
       }
     }
   });
+
+  if (pool.length < 30) {
+    words.forEach(([hanzi, pinyin, meaning]) => {
+      const prompt = `Пиньинь: ${pinyin}`;
+      if (seen.has(prompt)) return;
+      const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[1] !== pinyin)).slice(0, 2).map(x => x[0]);
+      if (distractors.length === 2) {
+        const options = shuffle([hanzi, ...distractors]);
+        add({ type:"choice-hanzi", prompt, options, answer:options.indexOf(hanzi) });
+      }
+    });
+  }
+
   return pool;
 }
 
-function pickQuestions(quiz, count) {
-  const writes = shuffle(quiz.filter(q => q.type === "write")).slice(0, Math.min(2, count));
-  const builds = shuffle(quiz.filter(q => q.type === "build")).slice(0, Math.min(2, count - writes.length));
+function pickQuestions(quiz, count, opts = {}) {
+  const writesLimit = opts.writes ?? Math.min(3, count);
+  const buildsLimit = opts.builds ?? Math.min(5, count);
+  const writes = shuffle(quiz.filter(q => q.type === "write")).slice(0, writesLimit);
+  const builds = shuffle(quiz.filter(q => q.type === "build")).slice(0, buildsLimit);
   const used = new Set([...writes, ...builds]);
-  const restPool = quiz.filter(q => !used.has(q));
-  const rest = shuffle(restPool).slice(0, count - writes.length - builds.length);
-  return shuffle([...writes, ...builds, ...rest]);
+  let res = [...writes, ...builds];
+  const rest = shuffle(quiz.filter(q => !used.has(q))).slice(0, count - res.length);
+  return shuffle([...res, ...rest]).slice(0, count);
 }
 
 function buildCheckpointQuestions(lessonIndices) {
   const [a, b] = lessonIndices;
-  const pa = pickQuestions(checkpointPool(a), 7);
-  const pb = pickQuestions(checkpointPool(b), 8);
-  const res = [];
-  for (let i = 0; i < 8; i++) {
-    if (pa[i]) res.push(pa[i]);
-    if (pb[i]) res.push(pb[i]);
+  const combined = [];
+  const seen = new Set();
+  [...buildLessonBank(a), ...buildLessonBank(b)].forEach(q => {
+    if (!q || !q.prompt || seen.has(q.prompt)) return;
+    combined.push(q);
+    seen.add(q.prompt);
+  });
+  return pickQuestions(combined, 25, { writes:3, builds:6 });
+}
+
+function ensureLessonQuiz(idx, reset = false) {
+  const kind = lessons[idx].kind;
+  const lp = getLP(kind);
+  let qs = lp.quiz;
+  if (reset || !Array.isArray(qs.questions) || qs.questions.length !== 15) {
+    const bank = buildLessonBank(idx);
+    const selected = pickQuestions(bank, 15, { writes:2, builds:4 });
+    qs = { ...freshQuizState(), questions: selected, total: selected.length };
+    lp.quiz = qs;
+    saveSession();
   }
-  return res.slice(0, 15);
+  return qs;
+}
+
+function resetLessonQuiz(idx) {
+  const lp = getLP(lessons[idx].kind);
+  lp.quizDone = false;
+  const selected = pickQuestions(buildLessonBank(idx), 15, { writes:2, builds:4 });
+  lp.quiz = { ...freshQuizState(), questions: selected, total: selected.length };
+  saveSession();
 }
 
 function getCPState(cpItem) {
   const key = cpItem.cpNum;
-  if (!state.checkpointProgress[key] || !Array.isArray(state.checkpointProgress[key].questions) || state.checkpointProgress[key].questions.length !== 15) {
-    state.checkpointProgress[key] = {
-      questions: buildCheckpointQuestions(cpItem.lessonIndices),
-      idx: 0, correct: 0, completed: false, answered: false, selected: null,
-      shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1
-    };
+  if (!state.checkpointProgress[key] || !Array.isArray(state.checkpointProgress[key].questions) || state.checkpointProgress[key].questions.length !== 25) {
+    const selected = buildCheckpointQuestions(cpItem.lessonIndices);
+    state.checkpointProgress[key] = { ...freshQuizState(), questions: selected, total: selected.length };
     saveSession();
   }
   return state.checkpointProgress[key];
@@ -307,7 +380,7 @@ function showReviewModal(index) {
   };
 }
 
-/* ---------- Перемешивание вопросов и вариантов для попытки ---------- */
+/* ---------- Перемешивание вопросов и вариантов ---------- */
 function ensureShuffle(qs, questions) {
   const n = questions.length;
   if (!qs.shuffle || qs.shuffle.len !== n || !Array.isArray(qs.shuffle.order)) {
