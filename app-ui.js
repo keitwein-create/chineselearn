@@ -430,9 +430,10 @@ function renderWritingTab(box) {
   let charBoxes = [];
 
   function drawGridAndGuide(bgCtx, char, showGuide) {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
     const w = SIZE, h = SIZE;
     bgCtx.clearRect(0, 0, w, h);
-    bgCtx.strokeStyle = "#f2dce5";
+    bgCtx.strokeStyle = isDark ? "#4b303d" : "#f2dce5";
     bgCtx.lineWidth = 1;
     bgCtx.setLineDash([5, 5]);
     bgCtx.beginPath();
@@ -448,10 +449,10 @@ function renderWritingTab(box) {
     bgCtx.font = `bold 175px ${WRITE_FONT}`;
     bgCtx.textAlign = "center";
     bgCtx.textBaseline = "middle";
-    bgCtx.fillStyle = "#fbe3ec";
+    bgCtx.fillStyle = isDark ? "rgba(234,113,156,0.18)" : "#fbe3ec";
     bgCtx.fillText(char, w / 2, h / 2 + 8);
     bgCtx.lineWidth = 2;
-    bgCtx.strokeStyle = "#e4a2bf";
+    bgCtx.strokeStyle = isDark ? "#e56b96" : "#e4a2bf";
     bgCtx.strokeText(char, w / 2, h / 2 + 8);
   }
 
@@ -498,7 +499,7 @@ function renderWritingTab(box) {
         fgCtx.lineWidth = 11;
         fgCtx.lineCap = "round";
         fgCtx.lineJoin = "round";
-        fgCtx.strokeStyle = "#38242e";
+        fgCtx.strokeStyle = document.documentElement.getAttribute("data-theme") === "dark" ? "#f8eaf0" : "#38242e";
       });
 
       fg.addEventListener("pointermove", (e) => {
@@ -1327,6 +1328,9 @@ function render() {
 
 $("backBtn").onclick = () => goHome();
 
+const themeBtn = $("themeToggle");
+if (themeBtn) themeBtn.onclick = () => toggleTheme();
+
 $("resetBtn").onclick = () => {
   if (!confirm("Сбросить весь прогресс? Это действие нельзя отменить.")) return;
   state = defaultState();
@@ -1341,4 +1345,5 @@ $("resetBtn").onclick = () => {
   render();
 };
 
+applyTheme(getSavedTheme());
 render();
