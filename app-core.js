@@ -69,12 +69,12 @@ lessons.forEach((l, i) => {
 const totalCheckpoints = courseItems.filter(it => it.type === "checkpoint").length;
 
 /* ---------- Вкладки главной ---------- */
-const HOME_TAB_IDS = ["course","numbers","pinyin","phrases","grammar","radicals","dictionary"];
+const HOME_TAB_IDS = ["course","numbers","writing","pinyin","phrases","grammar","dictionary"];
 
 function isTabLocked() { return false; }
 
 function getTabs() {
-  const labels = {course:"Курс", numbers:"Цифры", pinyin:"Пиньинь", phrases:"Фразы", grammar:"Грамматика", radicals:"Ключи", dictionary:"Словарь"};
+  const labels = {course:"Курс", numbers:"Цифры", writing:"Прописи", pinyin:"Пиньинь", phrases:"Фразы", grammar:"Грамматика", dictionary:"Словарь"};
   return HOME_TAB_IDS.map(id => ({ id, label: labels[id], locked: false }));
 }
 
@@ -129,6 +129,13 @@ let state = (() => {
       }
     }
     if (!s.contentVersion || s.contentVersion < CONTENT_VERSION) {
+      Object.keys(s.lessonProgress || {}).forEach(kind => {
+        const lp = s.lessonProgress[kind];
+        if (lp && lp.quiz && !lp.quiz.completed) {
+          lp.quiz = { idx:0, correct:0, completed:false, answered:false, selected:null, shuffle:null, buildTiles:null, buildSelected:[], buildQuestionIdx:-1 };
+        }
+      });
+      s.checkpointProgress = {};
       s.stage = normalizeStage(s.stage);
       s.contentVersion = CONTENT_VERSION;
     }
@@ -142,12 +149,12 @@ function getLP(kind) {
   if (!state.lessonProgress[kind]) {
     state.lessonProgress[kind] = {
       dialogViewed: false, vocabViewed: false, quizDone: false,
-      quiz: { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null }
+      quiz: { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1 }
     };
   }
   const lp = state.lessonProgress[kind];
   if (typeof lp.copyDone === "boolean") delete lp.copyDone;
-  if (!lp.quiz) lp.quiz = { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null };
+  if (!lp.quiz) lp.quiz = { idx: 0, correct: 0, completed: false, answered: false, selected: null, shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1 };
   return lp;
 }
 
@@ -200,8 +207,11 @@ function checkpointPool(lessonIndex) {
 
 function pickQuestions(quiz, count) {
   const writes = shuffle(quiz.filter(q => q.type === "write")).slice(0, Math.min(2, count));
-  const rest = shuffle(quiz.filter(q => !writes.includes(q)));
-  return shuffle([...writes, ...rest]).slice(0, count);
+  const builds = shuffle(quiz.filter(q => q.type === "build")).slice(0, Math.min(2, count - writes.length));
+  const used = new Set([...writes, ...builds]);
+  const restPool = quiz.filter(q => !used.has(q));
+  const rest = shuffle(restPool).slice(0, count - writes.length - builds.length);
+  return shuffle([...writes, ...builds, ...rest]);
 }
 
 function buildCheckpointQuestions(lessonIndices) {
@@ -222,7 +232,7 @@ function getCPState(cpItem) {
     state.checkpointProgress[key] = {
       questions: buildCheckpointQuestions(cpItem.lessonIndices),
       idx: 0, correct: 0, completed: false, answered: false, selected: null,
-      shuffle: null
+      shuffle: null, buildTiles: null, buildSelected: [], buildQuestionIdx: -1
     };
     saveSession();
   }
