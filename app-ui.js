@@ -343,32 +343,18 @@ function renderGrammarTab(box) {
   </div></div>`;
 }
 
-/* ---------- Ключи (радикалы) ---------- */
-function renderRadicalsTab(box) {
-  const knownLessons = getKnownLessons();
-  if (!knownLessons.length) {
-    box.innerHTML = emptyTabHtml("Ключи (部首)", "Пройдите первый урок — и здесь появятся ключи и примеры из выученных слов.");
-    return;
-  }
+/* ---------- Прописи + ключи ---------- */
+function renderWritingTab(box) {
+  const known = getKnownLessons();
   const knownWords = [];
-  knownLessons.forEach(idx => {
-    (data[lessons[idx].kind].words || []).forEach(w => knownWords.push(w));
+  known.forEach(idx => {
+    (data[lessons[idx].kind].words || []).forEach(w => knownWords.push({ ...w, lesson: idx }));
   });
-  const filteredRadicals = radicalsData.map(r => {
-    const ex = r.ex.filter(e => knownWords.some(w => w[0] === e[0] || (e[0].length === 1 && w[0].includes(e[0]))));
-    return { ...r, ex };
-  }).filter(r => r.ex.length > 0);
 
-  if (!filteredRadicals.length) {
-    box.innerHTML = emptyTabHtml("Ключи (部首)", "Пройдите первый урок — и здесь появятся ключи и примеры из выученных слов.");
-    return;
-  }
-
-  box.innerHTML = `<div class="extra-wrap">
-    <div class="numbers-card">
+  const radicalsHtml = `<div class="numbers-card">
       <h3>Ключи (部首)</h3>
-      <p class="sub" style="margin:-4px 0 8px">Ключ — повторяющийся элемент иероглифа. Здесь показаны ключи и примеры из уже выученных слов.</p>
-      <div class="rad-grid">${filteredRadicals.map(r => `<div class="rad-card">
+      <p class="sub" style="margin:-4px 0 8px">Ключ — повторяющийся элемент иероглифа. Он часто подсказывает значение или произношение.</p>
+      <div class="rad-grid">${radicalsData.map(r => `<div class="rad-card">
         <div class="rad-char">${r.r}</div>
         <div class="rad-name">${r.name}</div>
         ${r.ex.map(e => `<div class="rad-ex"><b>${e[0]}</b> <span>${e[1]}</span> — ${e[2]} <button class="play" data-say="${e[0]}">▶</button></div>`).join("")}
@@ -393,8 +379,115 @@ function renderRadicalsTab(box) {
         <li><b>Рамка вокруг:</b> 问, 间.</li>
         <li><b>Простые иероглифы:</b> 人, 口, 日, 女.</li>
       </ul>
+    </div>`;
+
+  if (!knownWords.length) {
+    box.innerHTML = `<div class="extra-wrap">
+      ${radicalsHtml}
+      <div class="empty-state">
+        <div class="empty-title">Прописи</div>
+        <div class="empty-sub">Пока что здесь ничего нет.<br>Пройдите первый урок — и здесь появится тренажёр письма по выученным словам.</div>
+      </div>
+    </div>`;
+    bindSpeak(box);
+    return;
+  }
+
+  const options = knownWords.map((w, i) => `<option value="${i}">${w[0]} · ${w[1]} — ${w[2]}</option>`).join("");
+
+  box.innerHTML = `<div class="extra-wrap">
+    ${radicalsHtml}
+    <div class="numbers-card">
+      <h3>Прописи</h3>
+      <p class="sub" style="margin:-4px 0 8px">Выберите слово из пройденных уроков и потренируйтесь писать иероглифы. Сначала обводите образец, потом пишите по памяти.</p>
+      <div class="write-controls">
+        <select id="writeSelect" class="secondary" style="max-width:100%">${options}</select>
+        <button class="secondary" id="writeClear">Очистить</button>
+      </div>
+      <div class="write-canvas-wrap">
+        <canvas id="writeBg" width="260" height="260"></canvas>
+        <canvas id="writeFg" width="260" height="260"></canvas>
+      </div>
+      <div class="sub" id="writeHint" style="margin-top:8px"></div>
     </div>
   </div>`;
+
+  bindSpeak(box);
+
+  const select = $("writeSelect");
+  const bg = $("writeBg");
+  const fg = $("writeFg");
+  const ctx = fg.getContext("2d");
+  const bgCtx = bg.getContext("2d");
+
+  function drawBg(hanzi) {
+    const w = bg.width, h = bg.height;
+    bgCtx.clearRect(0,0,w,h);
+    bgCtx.strokeStyle = "#f2dce5";
+    bgCtx.lineWidth = 1;
+    bgCtx.setLineDash([4,4]);
+    bgCtx.beginPath();
+    bgCtx.moveTo(w/2,0); bgCtx.lineTo(w/2,h);
+    bgCtx.moveTo(0,h/2); bgCtx.lineTo(w,h/2);
+    bgCtx.stroke();
+    bgCtx.setLineDash([]);
+    bgCtx.font = "180px system-ui, sans-serif";
+    bgCtx.textAlign = "center";
+    bgCtx.textBaseline = "middle";
+    bgCtx.fillStyle = "#f7e8ee";
+    bgCtx.fillText(hanzi, w/2, h/2 + 6);
+  }
+
+  function clearFg() {
+    ctx.clearRect(0,0,fg.width,fg.height);
+  }
+
+  function selectWord(idx) {
+    const w = knownWords[idx];
+    if (!w) return;
+    drawBg(w[0]);
+    clearFg();
+    $("writeHint").textContent = `${w[0]} · ${w[1]} — ${w[2]}`;
+  }
+
+  select.onchange = () => selectWord(+select.value);
+  $("writeClear").onclick = () => clearFg();
+
+  let drawing = false;
+  function getPos(e) {
+    const rect = fg.getBoundingClientRect();
+    const x = (e.clientX - rect.left) * (fg.width / rect.width);
+    const y = (e.clientY - rect.top) * (fg.height / rect.height);
+    return { x, y };
+  }
+  fg.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    drawing = true;
+    const p = getPos(e);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#38242e";
+  });
+  fg.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    e.preventDefault();
+    const p = getPos(e);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+  });
+  function endDraw(e) {
+    if (!drawing) return;
+    drawing = false;
+    ctx.closePath();
+  }
+  fg.addEventListener("pointerup", endDraw);
+  fg.addEventListener("pointerleave", endDraw);
+  fg.addEventListener("pointercancel", endDraw);
+
+  selectWord(0);
 }
 
 /* ---------- Словарь ---------- */
@@ -512,7 +605,7 @@ function renderExtraTab(tab) {
   if (tab === "pinyin") renderPinyinTab(box);
   else if (tab === "phrases") renderPhrasesTab(box);
   else if (tab === "grammar") renderGrammarTab(box);
-  else if (tab === "radicals") renderRadicalsTab(box);
+  else if (tab === "writing") renderWritingTab(box);
   else if (tab === "dictionary") renderDictionaryTab(box);
   bindSpeak(box);
 }
@@ -746,6 +839,7 @@ function renderItem() {
         }
         $("again").onclick = () => {
           qs.idx = 0; qs.correct = 0; qs.completed = false; qs.answered = false; qs.selected = null; qs.shuffle = null;
+          qs.buildTiles = null; qs.buildSelected = []; qs.buildQuestionIdx = -1;
           saveSession(); render();
         };
         $("backFromQuiz").onclick = () => goHome();
@@ -813,14 +907,15 @@ function renderItem() {
   });
 }
 
-/* ---------- Блок теста (используется и в уроке, и в контрольной) ---------- */
+/* ---------- Блок теста ---------- */
 function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
   const display = getDisplayQuestions(qs, questions);
   const total = display.length;
   const q = display[qs.idx % total];
   const isLast = qs.idx + 1 >= total;
-  let body = "";
+  const norm = s => String(s).replace(/[，。！？、\s]/g, "").trim();
 
+  let body = "";
   if (q.type === "choice-hanzi" || q.type === "choice-ru") {
     body = `
       <div class="quiz-q">${q.prompt}</div>
@@ -829,7 +924,7 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       ).join("")}</div>
       <div class="feedback" id="feedback"></div>
       <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>`;
-  } else {
+  } else if (q.type === "write") {
     body = `
       <div class="quiz-q">${q.prompt}</div>
       <div class="sub">Подсказка: ${q.hint || ""}</div>
@@ -837,6 +932,18 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       <button class="primary" id="checkWrite">Проверить</button>
       <div class="feedback" id="feedback"></div>
       <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>`;
+  } else if (q.type === "build") {
+    body = `
+      <div class="quiz-q">${q.prompt}</div>
+      <div class="build-area">
+        <div class="build-selected" id="buildSelected"></div>
+        <div class="build-tiles" id="buildTiles"></div>
+      </div>
+      <div class="feedback" id="feedback"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+        <button class="primary" id="checkBuild">Проверить</button>
+        <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>
+      </div>`;
   }
 
   container.innerHTML = `
@@ -854,10 +961,85 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       qs.idx++;
       qs.answered = false;
       qs.selected = null;
+      qs.buildTiles = null;
+      qs.buildSelected = [];
+      qs.buildQuestionIdx = -1;
       saveSession();
       render();
     }
   };
+
+  if (q.type === "build") {
+    if (!qs.buildTiles || qs.buildQuestionIdx !== qs.idx) {
+      qs.buildQuestionIdx = qs.idx;
+      qs.buildTiles = shuffle([...q.tiles]);
+      qs.buildSelected = [];
+      qs.answered = false;
+      qs.selected = null;
+      saveSession();
+    }
+    const selEl = $("buildSelected");
+    const tilesEl = $("buildTiles");
+    const checkBtn = $("checkBuild");
+    const feedbackEl = $("feedback");
+    const nextBtn = $("nextQ");
+
+    const renderBuild = () => {
+      selEl.innerHTML = qs.buildSelected.map(i => `<button class="build-tile selected" data-i="${i}">${qs.buildTiles[i]}</button>`).join("");
+      tilesEl.innerHTML = qs.buildTiles.map((t,i) => qs.buildSelected.includes(i) ? "" : `<button class="build-tile" data-i="${i}">${t}</button>`).join("");
+      selEl.querySelectorAll(".build-tile").forEach(b => b.onclick = () => {
+        if (qs.answered) return;
+        const i = +b.dataset.i;
+        qs.buildSelected = qs.buildSelected.filter(x => x !== i);
+        saveSession();
+        renderBuild();
+      });
+      tilesEl.querySelectorAll(".build-tile").forEach(b => b.onclick = () => {
+        if (qs.answered) return;
+        const i = +b.dataset.i;
+        if (qs.buildSelected.includes(i)) return;
+        qs.buildSelected.push(i);
+        saveSession();
+        renderBuild();
+      });
+    };
+
+    renderBuild();
+
+    if (qs.answered) {
+      selEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
+      tilesEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
+      checkBtn.style.display = "none";
+      const constructed = qs.buildSelected.map(i => qs.buildTiles[i]).join("");
+      const val = norm(constructed);
+      const exp = norm(q.expected);
+      let ok = val === exp;
+      if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
+      feedbackEl.textContent = ok ? "Верно!" : "Не совсем. Правильный ответ: " + q.expected;
+      nextBtn.style.display = "inline-block";
+      nextBtn.onclick = nextHandler;
+    } else {
+      checkBtn.onclick = () => {
+        if (qs.answered) return;
+        const constructed = qs.buildSelected.map(i => qs.buildTiles[i]).join("");
+        const val = norm(constructed);
+        const exp = norm(q.expected);
+        let ok = val === exp;
+        if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
+        qs.answered = true;
+        qs.selected = ok ? 1 : 0;
+        if (ok) qs.correct++;
+        saveSession();
+        selEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
+        tilesEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
+        checkBtn.style.display = "none";
+        feedbackEl.textContent = ok ? "Верно!" : "Не совсем. Правильный ответ: " + q.expected;
+        nextBtn.style.display = "inline-block";
+        nextBtn.onclick = nextHandler;
+      };
+    }
+    return;
+  }
 
   const qChoice = q.type === "choice-hanzi" || q.type === "choice-ru";
 
@@ -873,7 +1055,11 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
     } else {
       $("writeInput").disabled = true;
       $("checkWrite").style.display = "none";
-      $("feedback").textContent = qs.selected ? "Верно!" : "Не совсем. Ожидаемый ответ: " + q.expected;
+      const val = norm($("writeInput").value);
+      const exp = norm(q.expected);
+      let ok = val === exp;
+      if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
+      $("feedback").textContent = ok ? "Верно!" : "Не совсем. Ожидаемый ответ: " + q.expected;
     }
     $("nextQ").style.display = "inline-block";
     $("nextQ").onclick = nextHandler;
@@ -894,12 +1080,13 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       $("nextQ").style.display = "inline-block";
       $("nextQ").onclick = nextHandler;
     });
-  } else {
+  } else if (q.type === "write") {
     $("checkWrite").onclick = () => {
       if (qs.answered) return;
-      const val = $("writeInput").value.replace(/[，。！？、\s]/g, "").trim();
-      const exp = q.expected.replace(/[，。！？、\s]/g, "");
-      const ok = val === exp;
+      const val = norm($("writeInput").value);
+      const exp = norm(q.expected);
+      let ok = val === exp;
+      if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
       qs.answered = true;
       qs.selected = ok ? 1 : 0;
       if (ok) qs.correct++;
