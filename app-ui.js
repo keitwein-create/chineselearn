@@ -344,6 +344,10 @@ function renderGrammarTab(box) {
 }
 
 /* ---------- Прописи + ключи ---------- */
+const WRITE_FONT = '"PingFang SC","Noto Sans CJK SC","Microsoft YaHei","SimHei",sans-serif';
+let writeMode = "trace"; // trace | memory
+let writeSelectedIdx = 0;
+
 function renderWritingTab(box) {
   const known = getKnownLessons();
   const knownWords = [];
@@ -393,101 +397,265 @@ function renderWritingTab(box) {
     return;
   }
 
-  const options = knownWords.map((w, i) => `<option value="${i}">${w[0]} · ${w[1]} — ${w[2]}</option>`).join("");
+  if (writeSelectedIdx >= knownWords.length) writeSelectedIdx = 0;
+  const options = knownWords.map((w, i) => `<option value="${i}" ${i === writeSelectedIdx ? "selected" : ""}>${w[0]} · ${w[1]} — ${w[2]}</option>`).join("");
 
   box.innerHTML = `<div class="extra-wrap">
     ${radicalsHtml}
     <div class="numbers-card">
       <h3>Прописи</h3>
-      <p class="sub" style="margin:-4px 0 8px">Выберите слово из пройденных уроков и потренируйтесь писать иероглифы. Сначала обводите образец, потом пишите по памяти.</p>
+      <p class="sub" style="margin:-4px 0 8px">Выберите слово из пройденных уроков. Сначала обводите силуэт, затем попробуйте писать по памяти и проверьте аккуратность.</p>
       <div class="write-controls">
         <select id="writeSelect" class="secondary" style="max-width:100%">${options}</select>
         <button class="secondary" id="writeClear">Очистить</button>
       </div>
-      <div class="write-canvas-wrap">
-        <canvas id="writeBg" width="260" height="260"></canvas>
-        <canvas id="writeFg" width="260" height="260"></canvas>
+      <div class="write-mode-row">
+        <button class="write-mode-btn ${writeMode === "trace" ? "active" : ""}" data-wmode="trace">Обводка</button>
+        <button class="write-mode-btn ${writeMode === "memory" ? "active" : ""}" data-wmode="memory">По памяти</button>
       </div>
-      <div class="sub" id="writeHint" style="margin-top:8px"></div>
+      <div class="write-canvas-grid" id="writeCanvasGrid"></div>
+      <div class="write-actions">
+        <button class="primary" id="writeCheck">Проверить аккуратность</button>
+      </div>
+      <div class="feedback" id="writeFeedback"></div>
     </div>
   </div>`;
 
   bindSpeak(box);
 
   const select = $("writeSelect");
-  const bg = $("writeBg");
-  const fg = $("writeFg");
-  const ctx = fg.getContext("2d");
-  const bgCtx = bg.getContext("2d");
+  const grid = $("writeCanvasGrid");
+  const feedbackEl = $("writeFeedback");
+  const SIZE = 240;
 
-  function drawBg(hanzi) {
-    const w = bg.width, h = bg.height;
-    bgCtx.clearRect(0,0,w,h);
+  let charBoxes = [];
+
+  function drawGridAndGuide(bgCtx, char, showGuide) {
+    const w = SIZE, h = SIZE;
+    bgCtx.clearRect(0, 0, w, h);
     bgCtx.strokeStyle = "#f2dce5";
     bgCtx.lineWidth = 1;
-    bgCtx.setLineDash([4,4]);
+    bgCtx.setLineDash([5, 5]);
     bgCtx.beginPath();
-    bgCtx.moveTo(w/2,0); bgCtx.lineTo(w/2,h);
-    bgCtx.moveTo(0,h/2); bgCtx.lineTo(w,h/2);
+    bgCtx.moveTo(w / 2, 0); bgCtx.lineTo(w / 2, h);
+    bgCtx.moveTo(0, h / 2); bgCtx.lineTo(w, h / 2);
+    bgCtx.moveTo(0, 0); bgCtx.lineTo(w, h);
+    bgCtx.moveTo(w, 0); bgCtx.lineTo(0, h);
     bgCtx.stroke();
     bgCtx.setLineDash([]);
-    bgCtx.font = "180px system-ui, sans-serif";
+
+    if (!showGuide) return;
+
+    bgCtx.font = `bold 175px ${WRITE_FONT}`;
     bgCtx.textAlign = "center";
     bgCtx.textBaseline = "middle";
-    bgCtx.fillStyle = "#f7e8ee";
-    bgCtx.fillText(hanzi, w/2, h/2 + 6);
+    // Силуэт: лёгкая заливка + хорошо заметный контур
+    bgCtx.fillStyle = "#fbe3ec";
+    bgCtx.fillText(char, w / 2, h / 2 + 8);
+    bgCtx.lineWidth = 2;
+    bgCtx.strokeStyle = "#e4a2bf";
+    bgCtx.strokeText(char, w / 2, h / 2 + 8);
   }
 
-  function clearFg() {
-    ctx.clearRect(0,0,fg.width,fg.height);
+  function renderCharacterBoxes() {
+    const word = knownWords[writeSelectedIdx];
+    if (!word) return;
+    const chars = Array.from(word[0]);
+    grid.innerHTML = "";
+    charBoxes = [];
+    feedbackEl.textContent = "";
+
+    chars.forEach((char) => {
+      const box = document.createElement("div");
+      box.className = "write-box";
+      const bg = document.createElement("canvas");
+      bg.className = "bg-canvas";
+      bg.width = SIZE; bg.height = SIZE;
+      const fg = document.createElement("canvas");
+      fg.className = "fg-canvas";
+      fg.width = SIZE; fg.height = SIZE;
+      box.appendChild(bg);
+      box.appendChild(fg);
+      grid.appendChild(box);
+
+      const bgCtx = bg.getContext("2d");
+      const fgCtx = fg.getContext("2d");
+      drawGridAndGuide(bgCtx, char, writeMode === "trace");
+
+      const ctxState = { char, bg, fg, bgCtx, fgCtx, drawing: false };
+
+      const getPos = (e) => {
+        const rect = fg.getBoundingClientRect();
+        const x = (e.clientX - rect.left) * (fg.width / rect.width);
+        const y = (e.clientY - rect.top) * (fg.height / rect.height);
+        return { x, y };
+      };
+
+      fg.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        ctxState.drawing = true;
+        const p = getPos(e);
+        fgCtx.beginPath();
+        fgCtx.moveTo(p.x, p.y);
+        fgCtx.lineWidth = 11;
+        fgCtx.lineCap = "round";
+        fgCtx.lineJoin = "round";
+        fgCtx.strokeStyle = "#38242e";
+      });
+
+      fg.addEventListener("pointermove", (e) => {
+        if (!ctxState.drawing) return;
+        e.preventDefault();
+        const p = getPos(e);
+        fgCtx.lineTo(p.x, p.y);
+        fgCtx.stroke();
+      });
+
+      const endDraw = () => { ctxState.drawing = false; };
+      fg.addEventListener("pointerup", endDraw);
+      fg.addEventListener("pointerleave", endDraw);
+      fg.addEventListener("pointercancel", endDraw);
+
+      charBoxes.push(ctxState);
+    });
   }
 
-  function selectWord(idx) {
-    const w = knownWords[idx];
-    if (!w) return;
-    drawBg(w[0]);
-    clearFg();
-    $("writeHint").textContent = `${w[0]} · ${w[1]} — ${w[2]}`;
+  function clearAll() {
+    charBoxes.forEach(b => b.fgCtx.clearRect(0, 0, SIZE, SIZE));
+    feedbackEl.textContent = "";
   }
 
-  select.onchange = () => selectWord(+select.value);
-  $("writeClear").onclick = () => clearFg();
-
-  let drawing = false;
-  function getPos(e) {
-    const rect = fg.getBoundingClientRect();
-    const x = (e.clientX - rect.left) * (fg.width / rect.width);
-    const y = (e.clientY - rect.top) * (fg.height / rect.height);
-    return { x, y };
+  function buildReferenceMask(char) {
+    const G = 56; // сетка 56×56 для сравнения
+    const ref = document.createElement("canvas");
+    ref.width = G; ref.height = G;
+    const rctx = ref.getContext("2d");
+    rctx.clearRect(0, 0, G, G);
+    rctx.font = `bold 40px ${WRITE_FONT}`;
+    rctx.textAlign = "center";
+    rctx.textBaseline = "middle";
+    rctx.fillStyle = "#000";
+    rctx.fillText(char, G / 2, G / 2 + 2);
+    const data = rctx.getImageData(0, 0, G, G).data;
+    const mask = Array.from({ length: G }, () => new Array(G).fill(false));
+    let refCount = 0;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        const a = data[(y * G + x) * 4 + 3];
+        if (a > 20) { mask[y][x] = true; refCount++; }
+      }
+    }
+    // Расширяем маску (допуск на разный шрифт и толщину)
+    const dil = Array.from({ length: G }, () => new Array(G).fill(false));
+    const R = 2;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        if (!mask[y][x]) continue;
+        for (let dy = -R; dy <= R; dy++) {
+          for (let dx = -R; dx <= R; dx++) {
+            const ny = y + dy, nx = x + dx;
+            if (ny >= 0 && ny < G && nx >= 0 && nx < G) dil[ny][nx] = true;
+          }
+        }
+      }
+    }
+    return { mask, dil, refCount, G };
   }
-  fg.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    drawing = true;
-    const p = getPos(e);
-    ctx.beginPath();
-    ctx.moveTo(p.x, p.y);
-    ctx.lineWidth = 10;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.strokeStyle = "#38242e";
+
+  function checkAccuracy() {
+    if (!charBoxes.length) return;
+    const results = [];
+    let empty = false;
+
+    charBoxes.forEach(box => {
+      const G = 56;
+      const fgCanvasSmall = document.createElement("canvas");
+      fgCanvasSmall.width = G; fgCanvasSmall.height = G;
+      const sctx = fgCanvasSmall.getContext("2d");
+      sctx.clearRect(0, 0, G, G);
+      sctx.drawImage(box.fg, 0, 0, G, G);
+      const uData = sctx.getImageData(0, 0, G, G).data;
+      const ref = buildReferenceMask(box.char);
+      const uMask = Array.from({ length: G }, () => new Array(G).fill(false));
+      let userPixels = 0, userOnRef = 0;
+
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          const a = uData[(y * G + x) * 4 + 3];
+          if (a > 35) {
+            uMask[y][x] = true;
+            userPixels++;
+            if (ref.dil[y][x]) userOnRef++;
+          }
+        }
+      }
+
+      if (userPixels < 12) {
+        empty = true;
+        results.push(0);
+        return;
+      }
+
+      const precision = userOnRef / userPixels; // сколько штрихов попало по контуру
+      // recall: какая часть образца покрыта
+      let covered = 0;
+      const R = 2;
+      for (let y = 0; y < G; y++) {
+        for (let x = 0; x < G; x++) {
+          if (!ref.mask[y][x]) continue;
+          let hit = false;
+          for (let dy = -R; dy <= R && !hit; dy++) {
+            for (let dx = -R; dx <= R && !hit; dx++) {
+              const ny = y + dy, nx = x + dx;
+              if (ny >= 0 && ny < G && nx >= 0 && nx < G && uMask[ny][nx]) hit = true;
+            }
+          }
+          if (hit) covered++;
+        }
+      }
+      const recall = ref.refCount ? covered / ref.refCount : 0;
+
+      // Штраф за слишком жирное/сплошное закрашивание
+      const density = userPixels / (G * G);
+      const densityPenalty = density > 0.35 ? 0.7 : 1;
+
+      let score = Math.round((precision * 0.55 + recall * 0.45) * densityPenalty * 100);
+      score = Math.max(0, Math.min(100, score));
+      results.push(score);
+    });
+
+    if (empty) {
+      feedbackEl.style.color = "var(--green)";
+      feedbackEl.textContent = "Напишите иероглиф в квадрате, а затем нажмите «Проверить».";
+      return;
+    }
+
+    const avg = Math.round(results.reduce((s, x) => s + x, 0) / results.length);
+    let msg = "";
+    if (avg >= 85) msg = "Отлично! Очень аккуратно и точно.";
+    else if (avg >= 70) msg = "Хорошо! Попробуйте ещё чуть точнее следовать контуру.";
+    else if (avg >= 50) msg = "Неплохо, но старайтесь не выходить за силуэт и прописывать все части.";
+    else msg = "Пока далеко от образца — очистите и попробуйте ещё раз, следя за контуром.";
+
+    feedbackEl.style.color = "var(--green)";
+    feedbackEl.textContent = `Точность: ${avg}% — ${msg}`;
+  }
+
+  select.onchange = () => {
+    writeSelectedIdx = +select.value;
+    renderCharacterBoxes();
+  };
+
+  box.querySelectorAll("[data-wmode]").forEach(btn => btn.onclick = () => {
+    writeMode = btn.dataset.wmode;
+    box.querySelectorAll("[data-wmode]").forEach(b => b.classList.toggle("active", b.dataset.wmode === writeMode));
+    renderCharacterBoxes();
   });
-  fg.addEventListener("pointermove", e => {
-    if (!drawing) return;
-    e.preventDefault();
-    const p = getPos(e);
-    ctx.lineTo(p.x, p.y);
-    ctx.stroke();
-  });
-  function endDraw(e) {
-    if (!drawing) return;
-    drawing = false;
-    ctx.closePath();
-  }
-  fg.addEventListener("pointerup", endDraw);
-  fg.addEventListener("pointerleave", endDraw);
-  fg.addEventListener("pointercancel", endDraw);
 
-  selectWord(0);
+  $("writeClear").onclick = clearAll;
+  $("writeCheck").onclick = checkAccuracy;
+
+  renderCharacterBoxes();
 }
 
 /* ---------- Словарь ---------- */
@@ -1122,6 +1290,8 @@ $("resetBtn").onclick = () => {
   pinyinQuiz = null;
   dictQuery = "";
   dictLessonFilter = "all";
+  writeSelectedIdx = 0;
+  writeMode = "trace";
   $("modalRoot").innerHTML = "";
   saveSession();
   render();
