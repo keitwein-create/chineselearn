@@ -9,8 +9,9 @@
 <body>
 <div class="container">
   <header>
-    <div class="brand"><div class="seal">文</div><div>汉语 <span style="font-weight:400;color:var(--muted)">/ шаг за шагом</span></div></div>
+    <div class="brand"><div class="seal">文</div><div>汉语 <span id="brandSub" style="font-weight:400;color:var(--muted)">/ шаг за шагом</span></div></div>
     <div class="topright">
+      <button class="theme-toggle" id="langToggle" type="button" aria-label="Switch language">EN</button>
       <button class="theme-toggle" id="themeToggle" type="button" aria-label="Переключить тему">🌙 Тёмная</button>
     </div>
   </header>
@@ -21,7 +22,7 @@
     <div class="top-grid">
       <div class="compact-card">
         <div>
-          <div class="card-label">Прогресс</div>
+          <div class="card-label" id="lblProgress">Прогресс</div>
           <div class="progress-row">
             <span class="progress-pct" id="progressPct">0%</span>
             <span class="progress-frac" id="progressDetails">0 из 9</span>
@@ -32,7 +33,7 @@
       </div>
 
       <div class="compact-card">
-        <div class="card-label">Слово дня</div>
+        <div class="card-label" id="lblDaily">Слово дня</div>
         <div class="word-card-main">
           <div class="word-top">
             <span class="word-hanzi" id="dailyHanzi">你好</span>
@@ -42,7 +43,7 @@
           <div class="word-meaning" id="dailyMeaning">привет; здравствуйте</div>
         </div>
         <div class="word-footer">
-          <span>Последний тест</span>
+          <span id="lblLastScore">Последний тест</span>
           <strong id="lastScoreMini" style="color:var(--green)">—</strong>
         </div>
       </div>
@@ -57,37 +58,7 @@
       </div>
     </div>
 
-    <div id="numbersSection" style="display:none">
-      <div class="numbers-wrap">
-        <div class="numbers-card">
-          <h3>数字 0–10</h3>
-          <div class="num-grid" id="nums0to10"></div>
-        </div>
-
-        <div class="numbers-card">
-          <h3>11–19 и десятки</h3>
-          <div class="num-grid" id="numsTens"></div>
-        </div>
-
-        <div class="numbers-card">
-          <h3>Правила образования чисел</h3>
-          <ul class="rule-list">
-            <li><b>11–19:</b> 十 + цифра: 十一 (shíyī), 十九 (shíjiǔ).</li>
-            <li><b>20–99:</b> десяток + 十 + единицы: 二十 (èrshí), 二十五 (èrshíwǔ).</li>
-            <li><b>100:</b> 百 (bǎi), <b>1000:</b> 千 (qiān), <b>10000:</b> 万 (wàn).</li>
-            <li><b>Ноль внутри числа:</b> 一百零一 (yìbǎi líng yī), 二〇四号 (èr líng sì hào — номер 204).</li>
-            <li><b>Два:</b> 二 (èr) — при счёте, датах, номерах; 两 (liǎng) — перед счётным словом: 两个人, 两层楼.</li>
-          </ul>
-        </div>
-
-        <div class="numbers-card">
-          <h3>Тренажёр чисел</h3>
-          <div class="num-quiz-box" id="numQuizBox"></div>
-        </div>
-      </div>
-      <div class="footer">Числа озвучиваются кнопкой ▶ (если браузер поддерживает китайский голос).</div>
-    </div>
-
+    <div id="numbersSection" style="display:none"></div>
     <div id="extraSection" style="display:none"></div>
 
     <div class="footer" id="courseFooter">Учебный помощник по структуре тома 1 · Диалоги из «新实用汉语课本» (3-е изд., Beijing Language and Culture University Press).</div>
@@ -111,6 +82,7 @@
 <div id="modalRoot"></div>
 
 <script src="data.js"></script>
+<script src="data_en.js"></script>
 <script src="app-core.js"></script>
 <script src="app-ui.js"></script>
 </body>
