@@ -117,7 +117,7 @@ l2: {
   { type:"build", prompt:"Мы все пьём кофе.", expected:"我们都喝咖啡", tiles:["我们","都","喝","咖啡","不"] }
  ],
  extraBuild: [
-  { type:"build", prompt:"Мама и папа очень заняты.", expected:"爸爸妈妈很忙", tiles:["爸爸","妈妈","很","忙","都"] },
+  { type:"build", prompt:"Мама и папа очень заняты.", expected:"妈妈爸爸很忙", alt:["妈妈和爸爸很忙"], tiles:["爸爸","妈妈","很","忙","都"] },
   { type:"build", prompt:"Мы не пьём кофе.", expected:"我们不喝咖啡", tiles:["我们","不","喝","咖啡","都"] },
   { type:"build", prompt:"Он тоже хочет кофе.", expected:"他也要咖啡", tiles:["他","也","要","咖啡","不"] },
   { type:"build", prompt:"У них обоих всё хорошо.", expected:"他们都很好", tiles:["他们","都","很","好","不"] }
