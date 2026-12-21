@@ -1,23 +1,17 @@
-/* ============================================================
-   data_en.js — английские переводы для уроков 1–2,
-   фраз, грамматики и ключей.
-   Ключи подобраны так, чтобы не зависеть от порядка в data.js.
-   ============================================================ */
-
 const EN_LESSONS = {
   l1: {
     title: "Hello",
     desc: "Greetings, addressing by name, particles 吗 and 呢, words 很 and 也.",
     words: {
-      "你": "you; you (polite)",
+      "你": "you",
       "好": "good; well",
-      "你好": "hello; hi",
+      "你好": "hello",
       "陆雨平": "Lu Yuping (name)",
       "力波": "Libo (name)",
       "吗": "question particle",
       "我": "I; me",
       "很": "very",
-      "呢": "question particle (and you? / what about?)",
+      "呢": "question particle (and you?)",
       "也": "also; too",
       "林娜": "Lin Na (name)"
     },
@@ -91,7 +85,7 @@ const EN_LESSONS = {
       { type:"build", prompt:"We all drink coffee.", expected:"我们都喝咖啡", tiles:["我们","都","喝","咖啡","不"] }
     ],
     extraBuild: [
-      { type:"build", prompt:"Mom and dad are very busy.", expected:"爸爸妈妈很忙", tiles:["爸爸","妈妈","很","忙","都"] },
+      { type:"build", prompt:"Mom and dad are very busy.", expected:"妈妈爸爸很忙", alt:["妈妈和爸爸很忙"], tiles:["爸爸","妈妈","很","忙","都"] },
       { type:"build", prompt:"We don't drink coffee.", expected:"我们不喝咖啡", tiles:["我们","不","喝","咖啡","都"] },
       { type:"build", prompt:"He also wants coffee.", expected:"他也要咖啡", tiles:["他","也","要","咖啡","不"] },
       { type:"build", prompt:"They are both doing very well.", expected:"他们都很好", tiles:["他们","都","很","好","不"] }
@@ -159,38 +153,31 @@ const EN_GRAMMAR = {
   "我很好。你呢？": { title:"Follow-up question with 呢", formula:"..., 你呢？", ru:"I'm very well. And you?" },
   "我很好。": { title:"很 + adjective", formula:"很 + adjective", ru:"I'm very well." },
   "也很好。": { title:"也 — “also”", formula:"Subject + 也 + predicate", ru:"Also very well." },
-
   "我不忙。": { title:"Negation with 不", formula:"不 + verb/adjective", ru:"I'm not busy." },
   "他们都很好。": { title:"都 — “all, both”", formula:"Subject + 都 + predicate", ru:"They are both very well." },
   "他们、我们、你们": { title:"们 — plural for people", formula:"他 / 我 / 你 + 们", ru:"they, we, you (plural)" },
   "我要咖啡。": { title:"要 — “want”", formula:"要 + noun", ru:"I want coffee." },
-
   "他是中国人。": { title:"是 — linking “A is B”", formula:"A + 是 + B", ru:"He is Chinese." },
   "她是哪国人？": { title:"哪国人 — “from which country”", formula:"哪国人？", ru:"Where is she from?" },
   "这是我朋友。那是我们老师。": { title:"这 / 那 — “this / that”", formula:"这是… / 那是…", ru:"This is my friend. That is our teacher." },
   "我们老师都是中国人。": { title:"都 + 是", formula:"...都是...", ru:"All our teachers are Chinese." },
-
   "请问，您贵姓？": { title:"请问 — polite start of a question", formula:"请问，…？", ru:"Excuse me, what is your surname?" },
   "我姓陆，叫陆雨平。": { title:"姓 and 叫", formula:"我姓…，叫…", ru:"My surname is Lu, my name is Lu Yuping." },
   "语言学院的学生": { title:"的 — possession/attribution", formula:"A + 的 + B", ru:"a student of the language institute" },
   "认识您，我也很高兴。": { title:"也 in a reply", formula:"..., 也 ...", ru:"Nice to meet you too." },
-
   "餐厅在哪儿？在二层。": { title:"在 — location", formula:"...在哪儿？ / 在 + place", ru:"Where is the cafeteria? On the second floor." },
   "王小云在吗？她不在。": { title:"在 as “be present”", formula:"A 在吗？ A 不在。", ru:"Is Wang Xiaoyun here? She is not here." },
   "我们在这儿。": { title:"这儿 / 哪儿", formula:"这儿 — here, 哪儿 — where", ru:"We are here." },
   "对不起，我来晚了。": { title:"了 — change of state", formula:"Verb + 了", ru:"Sorry, I'm late." },
-
   "太好了！": { title:"太…了 — exclamation", formula:"太 + adjective + 了", ru:"Great!" },
   "什么时候去？": { title:"什么时候 — “when”", formula:"什么时候 + verb？", ru:"When are we going?" },
   "明天您有时间吗？": { title:"有 + time", formula:"...有时间吗？", ru:"Do you have time tomorrow?" },
   "我们去游泳，好吗？": { title:"…,好吗？ — invitation", formula:"..., 好吗？", ru:"Let's go swimming, okay?" },
   "请再说一遍。": { title:"请 + verb + 一遍", formula:"请再说一遍", ru:"Please say it again." },
   "恐怕不行。": { title:"恐怕 — “I'm afraid that”", formula:"恐怕 + ...", ru:"I'm afraid not." },
-
   "他是不是我们学院的老师？": { title:"是不是 — alternative question", formula:"A 是不是 B？", ru:"Is he a teacher of our institute or not?" },
   "我们认识一下。": { title:"认识一下 — let's get acquainted", formula:"...认识一下", ru:"Let's get acquainted." },
   "你学习什么专业？": { title:"学习什么专业？", formula:"学习什么专业？", ru:"What major do you study?" },
-
   "你们家有几口人？": { title:"几口人 — how many people in the family", formula:"...有几口人？", ru:"How many people are in your family?" },
   "我们家有四口人。我们家没有小狗。": { title:"有 / 没有", formula:"有 + ... / 没有 + ...", ru:"There are four people in our family. We don't have a dog." },
   "语言学院大不大？": { title:"大不大？ — alternative question with adjective", formula:"A 大不大？", ru:"Is the Language Institute big or not?" },
