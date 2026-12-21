@@ -3,15 +3,54 @@
    ============================================================ */
 
 const THEME_KEY = "han_theme";
+const LANG_KEY = "han_lang";
+
 function getSavedTheme() {
   try { return localStorage.getItem(THEME_KEY) === "dark" ? "dark" : "light"; }
   catch { return "light"; }
 }
+function getSavedLang() {
+  try { return localStorage.getItem(LANG_KEY) === "en" ? "en" : "ru"; }
+  catch { return "ru"; }
+}
+function getLang() { return getSavedLang(); }
+function L(ru, en) { return getLang() === "en" ? en : ru; }
+
+function updateThemeButtonText() {
+  const btn = document.getElementById("themeToggle");
+  if (!btn) return;
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  btn.textContent = isDark ? L("☀️ Светлая", "☀️ Light") : L("🌙 Тёмная", "🌙 Dark");
+}
+
 function applyTheme(theme) {
   document.documentElement.setAttribute("data-theme", theme);
-  const btn = document.getElementById("themeToggle");
-  if (btn) btn.textContent = theme === "dark" ? "☀️ Светлая" : "🌙 Тёмная";
+  updateThemeButtonText();
 }
+
+function applyLang() {
+  const lang = getLang();
+  document.documentElement.setAttribute("lang", lang === "en" ? "en" : "ru");
+  const langBtn = document.getElementById("langToggle");
+  if (langBtn) langBtn.textContent = lang === "en" ? "RU" : "EN";
+  const sub = document.getElementById("brandSub");
+  if (sub) sub.textContent = lang === "en" ? "/ step by step" : "/ шаг за шагом";
+  const footer = document.getElementById("courseFooter");
+  if (footer) {
+    footer.textContent = lang === "en"
+      ? "Study helper based on Volume 1 · Dialogues from “New Practical Chinese Reader” (3rd ed., Beijing Language and Culture University Press)."
+      : "Учебный помощник по структуре тома 1 · Диалоги из «新实用汉语课本» (3-е изд., Beijing Language and Culture University Press).";
+  }
+  updateThemeButtonText();
+}
+
+function toggleLang() {
+  const next = getLang() === "en" ? "ru" : "en";
+  try { localStorage.setItem(LANG_KEY, next); } catch {}
+  applyLang();
+  if (typeof render === "function") render();
+}
+
 function toggleTheme() {
   const cur = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   const next = cur === "dark" ? "light" : "dark";
@@ -42,7 +81,7 @@ function speak(text) {
     const u = new SpeechSynthesisUtterance(text);
     u.lang = "zh-CN";
     speechSynthesis.speak(u);
-  } else alert("Озвучка не поддерживается этим браузером.");
+  } else alert(L("Озвучка не поддерживается этим браузером.", "Speech synthesis is not supported by this browser."));
 }
 
 function passThreshold(total) {
@@ -60,6 +99,7 @@ function freshQuizState() {
     selected: null,
     shuffle: null,
     questions: null,
+    lang: null,
     buildTiles: null,
     buildSelected: [],
     buildQuestionIdx: -1
@@ -73,19 +113,82 @@ lessons.forEach(l => {
 });
 
 let dailyWordCache = null;
+function getDailyWordPool() {
+  if (getLang() === "en") {
+    const en = [];
+    lessons.forEach(l => {
+      const tr = EN_LESSONS[l.kind];
+      if (tr && tr.words) {
+        (data[l.kind].words || []).forEach(w => {
+          if (tr.words[w[0]]) en.push({ hanzi:w[0], pinyin:w[1], meaning:tr.words[w[0]] });
+        });
+      }
+    });
+    if (en.length) return en;
+  }
+  return allWords;
+}
 function getDailyWord() {
-  if (!allWords.length) return { hanzi:"你好", pinyin:"nǐ hǎo", meaning:"привет" };
-  if (dailyWordCache) return dailyWordCache;
-  let idx = Math.floor(Math.random() * allWords.length);
+  const pool = getDailyWordPool();
+  if (!pool.length) return { hanzi:"你好", pinyin:"nǐ hǎo", meaning:L("привет","hello") };
+  if (dailyWordCache && pool.some(w => w.hanzi === dailyWordCache.hanzi)) return dailyWordCache;
+  let idx = Math.floor(Math.random() * pool.length);
   try {
     const last = parseInt(localStorage.getItem("han_last_word_idx"), 10);
-    if (allWords.length > 1 && idx === last) {
-      idx = (idx + 1) % allWords.length;
-    }
+    if (pool.length > 1 && idx === last) idx = (idx + 1) % pool.length;
     localStorage.setItem("han_last_word_idx", String(idx));
   } catch {}
-  dailyWordCache = allWords[idx];
+  dailyWordCache = pool[idx];
   return dailyWordCache;
+}
+
+function getWordMeaningByHanzi(hanzi, fallback) {
+  if (getLang() === "en") {
+    for (const kind in EN_LESSONS) {
+      const tr = EN_LESSONS[kind];
+      if (tr && tr.words && Object.prototype.hasOwnProperty.call(tr.words, hanzi)) {
+        return tr.words[hanzi];
+      }
+    }
+  }
+  return fallback;
+}
+
+function getWordMeaningForKind(kind, w, lang = getLang()) {
+  const tr = EN_LESSONS[kind];
+  if (lang === "en" && tr && tr.words && Object.prototype.hasOwnProperty.call(tr.words, w[0])) {
+    return tr.words[w[0]];
+  }
+  return w[2];
+}
+
+function hasEnglishLesson(kind) {
+  return !!(EN_LESSONS[kind] && Array.isArray(EN_LESSONS[kind].quiz));
+}
+
+function getLessonTitle(idx) {
+  const l = lessons[idx];
+  const tr = getLang() === "en" ? EN_LESSONS[l.kind] : null;
+  return tr && tr.title ? tr.title : l.title;
+}
+function getLessonDesc(idx) {
+  const l = lessons[idx];
+  const tr = getLang() === "en" ? EN_LESSONS[l.kind] : null;
+  return tr && tr.desc ? tr.desc : l.desc;
+}
+
+function getCheckpointName(lessonIndices) {
+  const [a, b] = lessonIndices;
+  return getLang() === "en" ? `Checkpoint ${a + 1}–${b + 1}` : `Контрольная ${a + 1}–${b + 1}`;
+}
+function getCheckpointDesc(lessonIndices) {
+  const [a, b] = lessonIndices;
+  return getLang() === "en"
+    ? `Checkpoint on lessons ${a + 1} and ${b + 1} (25 questions, 70% pass).`
+    : `Контрольная по материалам уроков ${a + 1} и ${b + 1} (25 вопросов, порог 70%).`;
+}
+function isCheckpointTranslated(lessonIndices) {
+  return lessonIndices.every(i => hasEnglishLesson(lessons[i].kind));
 }
 
 /* ---------- Структура курса (урок / контрольная) ---------- */
@@ -110,7 +213,15 @@ const totalCheckpoints = courseItems.filter(it => it.type === "checkpoint").leng
 const HOME_TAB_IDS = ["course","numbers","writing","pinyin","phrases","grammar","dictionary"];
 function isTabLocked() { return false; }
 function getTabs() {
-  const labels = {course:"Курс", numbers:"Цифры", writing:"Прописи", pinyin:"Пиньинь", phrases:"Фразы", grammar:"Грамматика", dictionary:"Словарь"};
+  const labels = {
+    course: L("Курс","Course"),
+    numbers: L("Цифры","Numbers"),
+    writing: L("Прописи","Writing"),
+    pinyin: L("Пиньинь","Pinyin"),
+    phrases: L("Фразы","Phrases"),
+    grammar: L("Грамматика","Grammar"),
+    dictionary: L("Словарь","Dictionary")
+  };
   return HOME_TAB_IDS.map(id => ({ id, label: labels[id], locked: false }));
 }
 
@@ -223,34 +334,51 @@ function completeLessonIfReady(idx) {
 }
 
 /* ---------- Банк вопросов урока ---------- */
-function buildLessonBank(lessonIndex) {
-  const d = data[lessons[lessonIndex].kind];
+function buildLessonBank(lessonIndex, lang = getLang()) {
+  const kind = lessons[lessonIndex].kind;
+  const d = data[kind];
+  const tr = EN_LESSONS[kind];
+  const isEn = lang === "en";
+  const translated = isEn && tr && Array.isArray(tr.quiz);
+  const effLang = translated ? "en" : "ru";
+
+  const sourceQuiz = translated ? tr.quiz : (d.quiz || []);
+  const sourceExtra = translated ? (tr.extraBuild || []) : (d.extraBuild || []);
+
   const pool = [];
   const seen = new Set();
-
   const add = (q) => {
     if (!q || !q.prompt || seen.has(q.prompt)) return;
     pool.push(q);
     seen.add(q.prompt);
   };
 
-  (d.quiz || []).forEach(add);
-  (d.extraBuild || []).forEach(add);
+  sourceQuiz.forEach(add);
+  sourceExtra.forEach(add);
 
   const words = d.words || [];
-  words.forEach(([hanzi, pinyin, meaning]) => {
-    const promptMeaning = `Значение слова: ${hanzi}`;
+  const meaningOf = (w) => getWordMeaningForKind(kind, w, effLang);
+
+  words.forEach(w => {
+    const hanzi = w[0], pinyin = w[1];
+    const meaning = meaningOf(w);
+
+    const promptMeaning = effLang === "en"
+      ? `Meaning of the word: ${hanzi}`
+      : `Значение слова: ${hanzi}`;
     if (!seen.has(promptMeaning)) {
-      const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[2] !== meaning)).slice(0, 2).map(x => x[2]);
+      const distractors = shuffle(words.filter(x => x[0] !== hanzi && meaningOf(x) !== meaning)).slice(0, 2).map(meaningOf);
       if (distractors.length === 2) {
         const options = shuffle([meaning, ...distractors]);
         add({ type:"choice-hanzi", prompt:promptMeaning, options, answer:options.indexOf(meaning) });
       }
     }
 
-    const promptChinese = `Как по-китайски: ${meaning}`;
+    const promptChinese = effLang === "en"
+      ? `How in Chinese: ${meaning}`
+      : `Как по-китайски: ${meaning}`;
     if (!seen.has(promptChinese)) {
-      const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[2] !== meaning)).slice(0, 2).map(x => x[0]);
+      const distractors = shuffle(words.filter(x => x[0] !== hanzi && meaningOf(x) !== meaning)).slice(0, 2).map(x => x[0]);
       if (distractors.length === 2) {
         const options = shuffle([hanzi, ...distractors]);
         add({ type:"choice-ru", prompt:promptChinese, options, answer:options.indexOf(hanzi) });
@@ -259,8 +387,9 @@ function buildLessonBank(lessonIndex) {
   });
 
   if (pool.length < 30) {
-    words.forEach(([hanzi, pinyin, meaning]) => {
-      const prompt = `Пиньинь: ${pinyin}`;
+    words.forEach(w => {
+      const hanzi = w[0], pinyin = w[1];
+      const prompt = effLang === "en" ? `Pinyin: ${pinyin}` : `Пиньинь: ${pinyin}`;
       if (seen.has(prompt)) return;
       const distractors = shuffle(words.filter(x => x[0] !== hanzi && x[1] !== pinyin)).slice(0, 2).map(x => x[0]);
       if (distractors.length === 2) {
@@ -284,11 +413,11 @@ function pickQuestions(quiz, count, opts = {}) {
   return shuffle([...res, ...rest]).slice(0, count);
 }
 
-function buildCheckpointQuestions(lessonIndices) {
+function buildCheckpointQuestions(lessonIndices, lang = getLang()) {
   const [a, b] = lessonIndices;
   const combined = [];
   const seen = new Set();
-  [...buildLessonBank(a), ...buildLessonBank(b)].forEach(q => {
+  [...buildLessonBank(a, lang), ...buildLessonBank(b, lang)].forEach(q => {
     if (!q || !q.prompt || seen.has(q.prompt)) return;
     combined.push(q);
     seen.add(q.prompt);
@@ -299,11 +428,13 @@ function buildCheckpointQuestions(lessonIndices) {
 function ensureLessonQuiz(idx, reset = false) {
   const kind = lessons[idx].kind;
   const lp = getLP(kind);
+  const lang = getLang();
   let qs = lp.quiz;
-  if (reset || !Array.isArray(qs.questions) || qs.questions.length !== 15) {
-    const bank = buildLessonBank(idx);
+  const needNew = reset || !Array.isArray(qs.questions) || qs.questions.length !== 15 || (qs.lang !== lang && !qs.completed);
+  if (needNew) {
+    const bank = buildLessonBank(idx, lang);
     const selected = pickQuestions(bank, 15, { writes:2, builds:4 });
-    qs = { ...freshQuizState(), questions: selected, total: selected.length };
+    qs = { ...freshQuizState(), lang, questions: selected, total: selected.length };
     lp.quiz = qs;
     saveSession();
   }
@@ -313,16 +444,19 @@ function ensureLessonQuiz(idx, reset = false) {
 function resetLessonQuiz(idx) {
   const lp = getLP(lessons[idx].kind);
   lp.quizDone = false;
-  const selected = pickQuestions(buildLessonBank(idx), 15, { writes:2, builds:4 });
-  lp.quiz = { ...freshQuizState(), questions: selected, total: selected.length };
+  const lang = getLang();
+  const selected = pickQuestions(buildLessonBank(idx, lang), 15, { writes:2, builds:4 });
+  lp.quiz = { ...freshQuizState(), lang, questions: selected, total: selected.length };
   saveSession();
 }
 
 function getCPState(cpItem) {
   const key = cpItem.cpNum;
-  if (!state.checkpointProgress[key] || !Array.isArray(state.checkpointProgress[key].questions) || state.checkpointProgress[key].questions.length !== 25) {
-    const selected = buildCheckpointQuestions(cpItem.lessonIndices);
-    state.checkpointProgress[key] = { ...freshQuizState(), questions: selected, total: selected.length };
+  const lang = getLang();
+  const cur = state.checkpointProgress[key];
+  if (!cur || !Array.isArray(cur.questions) || cur.questions.length !== 25 || (cur.lang !== lang && !cur.completed)) {
+    const selected = buildCheckpointQuestions(cpItem.lessonIndices, lang);
+    state.checkpointProgress[key] = { ...freshQuizState(), lang, questions: selected, total: selected.length };
     saveSession();
   }
   return state.checkpointProgress[key];
@@ -372,18 +506,19 @@ function openItem(index, isReview = false) {
 function showReviewModal(index) {
   const item = courseItems[index];
   const isLesson = item.type === "lesson";
-  const title = isLesson ? "Вспомнить урок?" : "Пройти контрольную заново?";
+  const displayTitle = isLesson ? getLessonTitle(item.idx) : getCheckpointName(item.lessonIndices);
+  const title = isLesson ? L("Вспомнить урок?", "Review lesson?") : L("Пройти контрольную заново?", "Retake checkpoint?");
   const desc = isLesson
-    ? `Урок «${item.title}» уже пройден. Хотите открыть его для повторения?`
-    : `Контрольная «${item.title}» уже пройдена. Хотите пройти её ещё раз?`;
-  const confirmText = isLesson ? "Повторить урок" : "Пройти заново";
+    ? L(`Урок «${displayTitle}» уже пройден. Хотите открыть его для повторения?`, `Lesson “${displayTitle}” is already completed. Open it for review?`)
+    : L(`Контрольная «${displayTitle}» уже пройдена. Хотите пройти её ещё раз?`, `Checkpoint “${displayTitle}” is already completed. Retake it?`);
+  const confirmText = isLesson ? L("Повторить урок", "Review lesson") : L("Пройти заново", "Retake");
   $("modalRoot").innerHTML = `
     <div class="modal-overlay" id="modalOverlay">
       <div class="modal-card">
         <h3>${title}</h3>
         <p>${desc}</p>
         <div class="modal-actions">
-          <button class="secondary" id="modalCancel">Отмена</button>
+          <button class="secondary" id="modalCancel">${L("Отмена","Cancel")}</button>
           <button class="primary" id="modalConfirm">${confirmText}</button>
         </div>
       </div>
@@ -482,3 +617,4 @@ function numToChinese(n) {
 }
 
 applyTheme(getSavedTheme());
+applyLang();
