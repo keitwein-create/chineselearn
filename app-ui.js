@@ -5,8 +5,20 @@
 function emptyTabHtml(title, text) {
   return `<div class="extra-wrap"><div class="empty-state">
     <div class="empty-title">${title}</div>
-    <div class="empty-sub">Пока что здесь ничего нет.<br>${text}</div>
+    <div class="empty-sub">${L("Пока что здесь ничего нет.", "Nothing here yet.")}<br>${text}</div>
   </div></div>`;
+}
+
+function wordMeaning(kind, w) {
+  return getWordMeaningForKind(kind, w, getLang());
+}
+
+function getDialogLineText(kind, textIdx, lineIdx, dl) {
+  const tr = getLang() === "en" ? EN_LESSONS[kind] : null;
+  if (tr && tr.texts && tr.texts[textIdx] && tr.texts[textIdx][lineIdx]) {
+    return tr.texts[textIdx][lineIdx];
+  }
+  return dl.ru;
 }
 
 /* ---------- Числа ---------- */
@@ -42,6 +54,42 @@ function newNumQuizQuestion() {
 }
 
 function renderNumbersStudy() {
+  const sec = $("numbersSection");
+  if (!sec) return;
+  const isEn = getLang() === "en";
+  sec.innerHTML = `
+    <div class="numbers-wrap">
+      <div class="numbers-card">
+        <h3>${L("数字 0–10", "Numbers 0–10")}</h3>
+        <div class="num-grid" id="nums0to10"></div>
+      </div>
+      <div class="numbers-card">
+        <h3>${L("11–19 и десятки", "11–19 and tens")}</h3>
+        <div class="num-grid" id="numsTens"></div>
+      </div>
+      <div class="numbers-card">
+        <h3>${L("Правила образования чисел", "Rules for forming numbers")}</h3>
+        <ul class="rule-list">
+          ${isEn ? `
+            <li><b>11–19:</b> 十 + digit: 十一 (shíyī), 十九 (shíjiǔ).</li>
+            <li><b>20–99:</b> tens digit + 十 + units: 二十 (èrshí), 二十五 (èrshíwǔ).</li>
+            <li><b>100:</b> 百 (bǎi), <b>1000:</b> 千 (qiān), <b>10000:</b> 万 (wàn).</li>
+            <li><b>Zero inside a number:</b> 一百零一 (yìbǎi líng yī), 二〇四号 (èr líng sì hào — room 204).</li>
+            <li><b>Two:</b> 二 (èr) — counting, dates, numbers; 两 (liǎng) — before a measure word: 两个人, 两层楼.</li>` : `
+            <li><b>11–19:</b> 十 + цифра: 十一 (shíyī), 十九 (shíjiǔ).</li>
+            <li><b>20–99:</b> десяток + 十 + единицы: 二十 (èrshí), 二十五 (èrshíwǔ).</li>
+            <li><b>100:</b> 百 (bǎi), <b>1000:</b> 千 (qiān), <b>10000:</b> 万 (wàn).</li>
+            <li><b>Ноль внутри числа:</b> 一百零一 (yìbǎi líng yī), 二〇四号 (èr líng sì hào — номер 204).</li>
+            <li><b>Два:</b> 二 (èr) — при счёте, датах, номерах; 两 (liǎng) — перед счётным словом: 两个人, 两层楼.</li>`}
+        </ul>
+      </div>
+      <div class="numbers-card">
+        <h3>${L("Тренажёр чисел", "Number trainer")}</h3>
+        <div class="num-quiz-box" id="numQuizBox"></div>
+      </div>
+    </div>
+    <div class="footer">${L("Числа озвучиваются кнопкой ▶ (если браузер поддерживает китайский голос).", "Numbers can be spoken with ▶ (if the browser supports a Chinese voice).")}</div>`;
+
   const grid0 = $("nums0to10");
   if (grid0) {
     grid0.innerHTML = Array.from({length: 11}, (_, i) => {
@@ -67,7 +115,7 @@ function renderNumbersStudy() {
       </div>`;
     }).join("");
   }
-  bindSpeak($("numbersSection"));
+  bindSpeak(sec);
 }
 
 function renderNumQuiz() {
@@ -87,13 +135,16 @@ function renderNumQuiz() {
   }).join("");
 
   box.innerHTML = `
-    <div class="eyebrow">ТРЕНАЖЁР · ${q.type === "num-to-hz" ? "ЧИСЛО → 汉字" : "汉字 → ЧИСЛО"}</div>
+    <div class="eyebrow">${L(
+      `ТРЕНАЖЁР · ${q.type === "num-to-hz" ? "ЧИСЛО → 汉字" : "汉字 → ЧИСЛО"}`,
+      `TRAINER · ${q.type === "num-to-hz" ? "NUMBER → 汉字" : "汉字 → NUMBER"}`
+    )}</div>
     <div class="num-quiz-prompt">${prompt}</div>
     <div class="num-answers">${opts}</div>
     <div class="feedback" id="numFeedback"></div>
     <div class="num-quiz-footer">
-      <span class="sub">Счёт: <b>${q.score}</b> из <b>${q.total}</b></span>
-      <button class="secondary" id="nextNumBtn">Следующее число →</button>
+      <span class="sub">${L("Счёт:", "Score:")} <b>${q.score}</b> ${L("из", "of")} <b>${q.total}</b></span>
+      <button class="secondary" id="nextNumBtn">${L("Следующее число →", "Next number →")}</button>
     </div>`;
 
   bindSpeak(box);
@@ -107,8 +158,8 @@ function renderNumQuiz() {
       if (n === q.selectedN && n !== q.correctN) b.classList.add("wrong");
     });
     $("numFeedback").textContent = q.selectedN === q.correctN
-      ? "Верно! ✓"
-      : `Не совсем. Правильный ответ: ${q.type === "num-to-hz" ? q.correctHz + " (" + q.correctPy + ")" : q.correctN}`;
+      ? L("Верно! ✓", "Correct! ✓")
+      : `${L("Не совсем. Правильный ответ:", "Not quite. Correct answer:")} ${q.type === "num-to-hz" ? q.correctHz + " (" + q.correctPy + ")" : q.correctN}`;
   } else {
     box.querySelectorAll(".num-answer").forEach(b => b.onclick = () => {
       if (numQuiz.answered) return;
@@ -145,15 +196,15 @@ function renderPinyinQuiz() {
   if (!pinyinQuiz) { newPinyinQuizQuestion(); return; }
   const q = pinyinQuiz;
   box.innerHTML = `
-    <div class="eyebrow">ТРЕНАЖЁР · ОПРЕДЕЛИТЕ ТОН</div>
+    <div class="eyebrow">${L("ТРЕНАЖЁР · ОПРЕДЕЛИТЕ ТОН", "TRAINER · IDENTIFY THE TONE")}</div>
     <div class="num-quiz-prompt"><span>${q.item.py}</span> <small>${q.item.hz}</small> <button class="play" data-say="${q.item.hz}">▶</button></div>
     <div class="num-answers">
-      ${[1,2,3,4].map(t => `<button class="num-answer" data-tone="${t}">${t}-й тон</button>`).join("")}
+      ${[1,2,3,4].map(t => `<button class="num-answer" data-tone="${t}">${L(`${t}-й тон`, `Tone ${t}`)}</button>`).join("")}
     </div>
     <div class="feedback" id="pinyinFeedback"></div>
     <div class="num-quiz-footer">
-      <span class="sub">Счёт: <b>${q.score}</b> из <b>${q.total}</b></span>
-      <button class="secondary" id="nextPinyinBtn">Следующий слог →</button>
+      <span class="sub">${L("Счёт:", "Score:")} <b>${q.score}</b> ${L("из", "of")} <b>${q.total}</b></span>
+      <button class="secondary" id="nextPinyinBtn">${L("Следующий слог →", "Next syllable →")}</button>
     </div>`;
   bindSpeak(box);
   $("nextPinyinBtn").onclick = () => newPinyinQuizQuestion();
@@ -166,8 +217,8 @@ function renderPinyinQuiz() {
       if (t === q.selectedTone && t !== q.item.tone) b.classList.add("wrong");
     });
     $("pinyinFeedback").textContent = q.selectedTone === q.item.tone
-      ? "Верно! ✓"
-      : `Не совсем. Правильный ответ: ${q.item.tone}-й тон (${q.item.py}).`;
+      ? L("Верно! ✓", "Correct! ✓")
+      : L(`Не совсем. Правильный ответ: ${q.item.tone}-й тон (${q.item.py}).`, `Not quite. Correct answer: tone ${q.item.tone} (${q.item.py}).`);
   } else {
     box.querySelectorAll("[data-tone]").forEach(b => b.onclick = () => {
       if (pinyinQuiz.answered) return;
@@ -183,35 +234,45 @@ function renderPinyinQuiz() {
 
 function renderPinyinTab(box) {
   if (!state.doneLessons.includes(0)) {
-    box.innerHTML = emptyTabHtml("Пиньинь", "Пройдите Урок 1 — и здесь появятся тоны, правила постановки знаков тона, инициали, финали и тренажёр тонов.");
+    box.innerHTML = emptyTabHtml(
+      L("Пиньинь", "Pinyin"),
+      L("Пройдите Урок 1 — и здесь появятся тоны, правила постановки знаков тона, инициали, финали и тренажёр тонов.",
+        "Complete Lesson 1 — and tones, tone-mark rules, initials, finals and the tone trainer will appear here.")
+    );
     return;
   }
   box.innerHTML = `
     <div class="extra-wrap">
       <div class="numbers-card">
-        <h3>Тоны</h3>
-        <p class="sub" style="margin:-4px 0 0">В китайском слог произносится с одним из тонов — от тона зависит значение слова.</p>
+        <h3>${L("Тоны", "Tones")}</h3>
+        <p class="sub" style="margin:-4px 0 0">${L("В китайском слог произносится с одним из тонов — от тона зависит значение слова.", "In Chinese a syllable is pronounced with one of the tones — the tone changes the meaning.")}</p>
         <div class="tone-grid">
-          <div class="tone-tile"><span class="tone-num">1-й тон</span><span class="tone-hz">mā 妈</span><span class="tone-desc">высокий и ровный</span><button class="play" data-say="妈">▶</button></div>
-          <div class="tone-tile"><span class="tone-num">2-й тон</span><span class="tone-hz">má 麻</span><span class="tone-desc">поднимается вверх</span><button class="play" data-say="麻">▶</button></div>
-          <div class="tone-tile"><span class="tone-num">3-й тон</span><span class="tone-hz">mǎ 马</span><span class="tone-desc">падает и поднимается</span><button class="play" data-say="马">▶</button></div>
-          <div class="tone-tile"><span class="tone-num">4-й тон</span><span class="tone-hz">mà 骂</span><span class="tone-desc">резко падает вниз</span><button class="play" data-say="骂">▶</button></div>
+          <div class="tone-tile"><span class="tone-num">${L("1-й тон", "1st tone")}</span><span class="tone-hz">mā 妈</span><span class="tone-desc">${L("высокий и ровный", "high and level")}</span><button class="play" data-say="妈">▶</button></div>
+          <div class="tone-tile"><span class="tone-num">${L("2-й тон", "2nd tone")}</span><span class="tone-hz">má 麻</span><span class="tone-desc">${L("поднимается вверх", "rising")}</span><button class="play" data-say="麻">▶</button></div>
+          <div class="tone-tile"><span class="tone-num">${L("3-й тон", "3rd tone")}</span><span class="tone-hz">mǎ 马</span><span class="tone-desc">${L("падает и поднимается", "falling then rising")}</span><button class="play" data-say="马">▶</button></div>
+          <div class="tone-tile"><span class="tone-num">${L("4-й тон", "4th tone")}</span><span class="tone-hz">mà 骂</span><span class="tone-desc">${L("резко падает вниз", "sharply falling")}</span><button class="play" data-say="骂">▶</button></div>
         </div>
-        <p class="sub" style="margin-top:8px">В пиньине тон обозначается знаком над гласной: ā á ǎ à.</p>
+        <p class="sub" style="margin-top:8px">${L("В пиньине тон обозначается знаком над гласной: ā á ǎ à.", "In pinyin the tone is shown by a mark over the vowel: ā á ǎ à.")}</p>
       </div>
 
       <div class="numbers-card">
-        <h3>Куда ставить знак тона</h3>
+        <h3>${L("Куда ставить знак тона", "Where to put the tone mark")}</h3>
         <ul class="rule-list">
-          <li>Сначала ищем <b>a</b> → знак на a: mā, tā, hǎo.</li>
-          <li>Если a нет — ищем <b>o</b> или <b>e</b>: wǒ, hē, gē.</li>
-          <li>Если i и u вместе — знак на <b>втором</b>: liù, guì.</li>
-          <li>В слоге с <b>ü</b> знак на ü: nǚ. После j, q, x, y точки у ü не пишутся (ju, qu, xu, yu), но тон ставится над u.</li>
+          ${L(
+            `<li>Сначала ищем <b>a</b> → знак на a: mā, tā, hǎo.</li>
+             <li>Если a нет — ищем <b>o</b> или <b>e</b>: wǒ, hē, gē.</li>
+             <li>Если i и u вместе — знак на <b>втором</b>: liù, guì.</li>
+             <li>В слоге с <b>ü</b> знак на ü: nǚ. После j, q, x, y точки у ü не пишутся (ju, qu, xu, yu), но тон ставится над u.</li>`,
+            `<li>First look for <b>a</b> → mark on a: mā, tā, hǎo.</li>
+             <li>If there is no a — look for <b>o</b> or <b>e</b>: wǒ, hē, gē.</li>
+             <li>If i and u are together — mark the <b>second</b> one: liù, guì.</li>
+             <li>In a syllable with <b>ü</b>, mark ü: nǚ. After j, q, x, y the dots of ü are dropped (ju, qu, xu, yu), but the tone mark goes on u.</li>`
+          )}
         </ul>
       </div>
 
       <div class="numbers-card">
-        <h3>Инициали (начальные согласные)</h3>
+        <h3>${L("Инициали (начальные согласные)", "Initials (starting consonants)")}</h3>
         <div class="py-chips">
           <span class="py-chip"><b>b</b>不 bù</span>
           <span class="py-chip"><b>p</b>朋友 péngyou</span>
@@ -240,7 +301,7 @@ function renderPinyinTab(box) {
       </div>
 
       <div class="numbers-card">
-        <h3>Основные финали (гласные части)</h3>
+        <h3>${L("Основные финали (гласные части)", "Main finals (vowel parts)")}</h3>
         <div class="py-chips">
           <span class="py-chip"><b>a</b>他 tā</span>
           <span class="py-chip"><b>o</b>我 wǒ</span>
@@ -266,11 +327,11 @@ function renderPinyinTab(box) {
           <span class="py-chip"><b>uo</b>坐 zuò</span>
           <span class="py-chip"><b>ui</b>贵姓 guìxìng</span>
         </div>
-        <p class="sub" style="margin-top:8px">Полная таблица финалей шире — постепенно вы встретите их в словах уроков.</p>
+        <p class="sub" style="margin-top:8px">${L("Полная таблица финалей шире — постепенно вы встретите их в словах уроков.", "The full finals table is larger — you will meet them in lesson words.")}</p>
       </div>
 
       <div class="numbers-card">
-        <h3>Тренажёр тонов</h3>
+        <h3>${L("Тренажёр тонов", "Tone trainer")}</h3>
         <div class="num-quiz-box" id="pinyinQuizBox"></div>
       </div>
     </div>`;
@@ -281,26 +342,35 @@ function renderPinyinTab(box) {
 function renderPhrasesTab(box) {
   const unlocked = phraseGroups.filter(g => state.doneLessons.includes(g.lesson));
   if (!unlocked.length) {
-    box.innerHTML = emptyTabHtml("Фразы", "Пройдите первый урок — и здесь появятся готовые фразы для общения из пройденных уроков.");
+    box.innerHTML = emptyTabHtml(
+      L("Фразы", "Phrases"),
+      L("Пройдите первый урок — и здесь появятся готовые фразы для общения из пройденных уроков.",
+        "Complete the first lesson — and ready-to-use phrases from completed lessons will appear here.")
+    );
     return;
   }
+  const lang = getLang();
   box.innerHTML = `<div class="extra-wrap">
     <div class="numbers-card">
-      <h3>Фразы для общения</h3>
-      <p class="sub" style="margin:-4px 0 6px">Фразы из пройденных уроков: слушайте и повторяйте.</p>
-      ${unlocked.map(g => `
-        <div class="grammar-lesson">${g.title}</div>
-        ${g.items.map(it => `
+      <h3>${L("Фразы для общения", "Phrases for communication")}</h3>
+      <p class="sub" style="margin:-4px 0 6px">${L("Фразы из пройденных уроков: слушайте и повторяйте.", "Phrases from completed lessons: listen and repeat.")}</p>
+      ${unlocked.map(g => {
+        const gTitle = lang === "en" && EN_PHRASES.groups[g.title] ? EN_PHRASES.groups[g.title] : g.title;
+        return `
+        <div class="grammar-lesson">${gTitle}</div>
+        ${g.items.map(it => {
+          const tr = lang === "en" && EN_PHRASES.items[it[0]] ? EN_PHRASES.items[it[0]] : it[2];
+          return `
           <div class="phrase-row">
             <div class="phrase-main">
               <div class="phrase-hz">${it[0]}</div>
               <div class="phrase-py">${it[1]}</div>
-              <div class="phrase-ru">${it[2]}</div>
+              <div class="phrase-ru">${tr}</div>
             </div>
             <button class="play" data-say="${it[0]}">▶</button>
-          </div>
-        `).join("")}
-      `).join("")}
+          </div>`;
+        }).join("")}`;
+      }).join("")}
     </div>
   </div>`;
 }
@@ -310,9 +380,14 @@ function renderGrammarTab(box) {
   const doneSet = new Set(state.doneLessons);
   const unlocked = grammarRules.filter(r => doneSet.has(r.lesson));
   if (!unlocked.length) {
-    box.innerHTML = emptyTabHtml("Грамматика", "Пройдите первый урок — и здесь появятся грамматические правила из пройденных уроков.");
+    box.innerHTML = emptyTabHtml(
+      L("Грамматика", "Grammar"),
+      L("Пройдите первый урок — и здесь появятся грамматические правила из пройденных уроков.",
+        "Complete the first lesson — and grammar rules from completed lessons will appear here.")
+    );
     return;
   }
+  const lang = getLang();
   const byLesson = {};
   unlocked.forEach(r => {
     if (!byLesson[r.lesson]) byLesson[r.lesson] = [];
@@ -321,23 +396,30 @@ function renderGrammarTab(box) {
   const lockedLessons = lessons.map((_, i) => i).filter(i => !doneSet.has(i) && grammarRules.some(r => r.lesson === i));
   const parts = [];
   Object.keys(byLesson).sort((a,b)=>a-b).forEach(li => {
-    parts.push(`<div class="grammar-lesson">Урок ${+li + 1} · ${lessons[li].title}</div>`);
+    parts.push(`<div class="grammar-lesson">${L(`Урок ${+li + 1} · ${getLessonTitle(+li)}`, `Lesson ${+li + 1} · ${getLessonTitle(+li)}`)}</div>`);
     byLesson[li].forEach(r => {
+      const tr = lang === "en" && EN_GRAMMAR[r.ex] ? EN_GRAMMAR[r.ex] : null;
+      const title = tr ? tr.title : r.title;
+      const formula = tr && tr.formula ? tr.formula : r.formula;
+      const ru = tr ? tr.ru : r.ru;
       parts.push(`<div class="rule-card">
-        <div class="rule-title">${r.title}</div>
-        <div class="rule-formula">${r.formula}</div>
+        <div class="rule-title">${title}</div>
+        <div class="rule-formula">${formula}</div>
         <div class="rule-ex">${r.ex}</div>
         <div class="rule-ex-py">${r.py}</div>
-        <div class="rule-ru">${r.ru}</div>
+        <div class="rule-ru">${ru}</div>
       </div>`);
     });
   });
   if (lockedLessons.length) {
-    parts.push(`<div class="note" style="margin-top:12px"><b>Дальше:</b> правила из уроков ${lockedLessons.map(i=>i+1).join(", ")} появятся здесь после их прохождения.</div>`);
+    parts.push(`<div class="note" style="margin-top:12px">${L(
+      `<b>Дальше:</b> правила из уроков ${lockedLessons.map(i=>i+1).join(", ")} появятся здесь после их прохождения.`,
+      `<b>Next:</b> rules from lessons ${lockedLessons.map(i=>i+1).join(", ")} will appear here after you complete them.`
+    )}</div>`);
   }
   box.innerHTML = `<div class="extra-wrap"><div class="numbers-card">
-    <h3>Грамматика</h3>
-    <p class="sub" style="margin:-4px 0 8px">Короткие правила из уже пройденных уроков.</p>
+    <h3>${L("Грамматика", "Grammar")}</h3>
+    <p class="sub" style="margin:-4px 0 8px">${L("Короткие правила из уже пройденных уроков.", "Short rules from lessons you have completed.")}</p>
     ${parts.join("")}
   </div></div>`;
 }
@@ -351,36 +433,59 @@ function renderWritingTab(box) {
   const known = getKnownLessons();
   const knownWords = [];
   known.forEach(idx => {
-    (data[lessons[idx].kind].words || []).forEach(w => knownWords.push({ ...w, lesson: idx }));
+    (data[lessons[idx].kind].words || []).forEach(w => knownWords.push({ ...w, lesson: idx, kind: lessons[idx].kind }));
   });
 
+  const lang = getLang();
   const radicalsHtml = `<div class="numbers-card">
-      <h3>Ключи (部首)</h3>
-      <p class="sub" style="margin:-4px 0 8px">Ключ — повторяющийся элемент иероглифа. Он часто подсказывает значение или произношение.</p>
-      <div class="rad-grid">${radicalsData.map(r => `<div class="rad-card">
-        <div class="rad-char">${r.r}</div>
-        <div class="rad-name">${r.name}</div>
-        ${r.ex.map(e => `<div class="rad-ex"><b>${e[0]}</b> <span>${e[1]}</span> — ${e[2]} <button class="play" data-say="${e[0]}">▶</button></div>`).join("")}
-      </div>`).join("")}</div>
+      <h3>${L("Ключи (部首)", "Radicals (部首)")}</h3>
+      <p class="sub" style="margin:-4px 0 8px">${L("Ключ — повторяющийся элемент иероглифа. Он часто подсказывает значение или произношение.", "A radical is a recurring component of a character. It often hints at the meaning or pronunciation.")}</p>
+      <div class="rad-grid">${radicalsData.map(r => {
+        const tr = lang === "en" && EN_RADICALS[r.r] ? EN_RADICALS[r.r] : null;
+        const rName = tr ? tr.name : r.name;
+        const exHtml = r.ex.map(e => {
+          const exMean = tr && tr.ex[e[0]] ? tr.ex[e[0]] : e[2];
+          return `<div class="rad-ex"><b>${e[0]}</b> <span>${e[1]}</span> — ${exMean} <button class="play" data-say="${e[0]}">▶</button></div>`;
+        }).join("");
+        return `<div class="rad-card">
+          <div class="rad-char">${r.r}</div>
+          <div class="rad-name">${rName}</div>
+          ${exHtml}
+        </div>`;
+      }).join("")}</div>
     </div>
     <div class="numbers-card">
-      <h3>Порядок черт</h3>
+      <h3>${L("Порядок черт", "Stroke order")}</h3>
       <ul class="rule-list">
-        <li><b>Сверху вниз:</b> 三, 是.</li>
-        <li><b>Слева направо:</b> 你, 好, 妈.</li>
-        <li><b>Горизонтальная раньше вертикальной:</b> 十.</li>
-        <li><b>Снаружи внутрь:</b> 问, 间.</li>
-        <li><b>Замыкающая черта последней:</b> 口, 日.</li>
-        <li><b>Точка/маленькая черта сверху — первой:</b> 字, 宿.</li>
+        ${L(
+          `<li><b>Сверху вниз:</b> 三, 是.</li>
+           <li><b>Слева направо:</b> 你, 好, 妈.</li>
+           <li><b>Горизонтальная раньше вертикальной:</b> 十.</li>
+           <li><b>Снаружи внутрь:</b> 问, 间.</li>
+           <li><b>Замыкающая черта последней:</b> 口, 日.</li>
+           <li><b>Точка/маленькая черта сверху — первой:</b> 字, 宿.</li>`,
+          `<li><b>Top to bottom:</b> 三, 是.</li>
+           <li><b>Left to right:</b> 你, 好, 妈.</li>
+           <li><b>Horizontal before vertical:</b> 十.</li>
+           <li><b>Outside to inside:</b> 问, 间.</li>
+           <li><b>Closing stroke last:</b> 口, 日.</li>
+           <li><b>Dot/small top stroke first:</b> 字, 宿.</li>`
+        )}
       </ul>
     </div>
     <div class="numbers-card">
-      <h3>Структуры иероглифов</h3>
+      <h3>${L("Структуры иероглифов", "Character structures")}</h3>
       <ul class="rule-list">
-        <li><b>Левая и правая части:</b> 你, 他, 好, 妈.</li>
-        <li><b>Верхняя и нижняя части:</b> 是, 爸.</li>
-        <li><b>Рамка вокруг:</b> 问, 间.</li>
-        <li><b>Простые иероглифы:</b> 人, 口, 日, 女.</li>
+        ${L(
+          `<li><b>Левая и правая части:</b> 你, 他, 好, 妈.</li>
+           <li><b>Верхняя и нижняя части:</b> 是, 爸.</li>
+           <li><b>Рамка вокруг:</b> 问, 间.</li>
+           <li><b>Простые иероглифы:</b> 人, 口, 日, 女.</li>`,
+          `<li><b>Left and right parts:</b> 你, 他, 好, 妈.</li>
+           <li><b>Top and bottom parts:</b> 是, 爸.</li>
+           <li><b>Frame around:</b> 问, 间.</li>
+           <li><b>Simple characters:</b> 人, 口, 日, 女.</li>`
+        )}
       </ul>
     </div>`;
 
@@ -388,8 +493,8 @@ function renderWritingTab(box) {
     box.innerHTML = `<div class="extra-wrap">
       ${radicalsHtml}
       <div class="empty-state">
-        <div class="empty-title">Прописи</div>
-        <div class="empty-sub">Пока что здесь ничего нет.<br>Пройдите первый урок — и здесь появится тренажёр письма по выученным словам.</div>
+        <div class="empty-title">${L("Прописи", "Writing practice")}</div>
+        <div class="empty-sub">${L("Пока что здесь ничего нет.", "Nothing here yet.")}<br>${L("Пройдите первый урок — и здесь появится тренажёр письма по выученным словам.", "Complete the first lesson — and a writing trainer for learned words will appear here.")}</div>
       </div>
     </div>`;
     bindSpeak(box);
@@ -397,24 +502,27 @@ function renderWritingTab(box) {
   }
 
   if (writeSelectedIdx >= knownWords.length) writeSelectedIdx = 0;
-  const options = knownWords.map((w, i) => `<option value="${i}" ${i === writeSelectedIdx ? "selected" : ""}>${w[0]} · ${w[1]} — ${w[2]}</option>`).join("");
+  const options = knownWords.map((w, i) => {
+    const meaning = wordMeaning(w.kind, w);
+    return `<option value="${i}" ${i === writeSelectedIdx ? "selected" : ""}>${w[0]} · ${w[1]} — ${meaning}</option>`;
+  }).join("");
 
   box.innerHTML = `<div class="extra-wrap">
     ${radicalsHtml}
     <div class="numbers-card">
-      <h3>Прописи</h3>
-      <p class="sub" style="margin:-4px 0 8px">Выберите слово из пройденных уроков. Сначала обводите силуэт, затем попробуйте писать по памяти и проверьте аккуратность.</p>
+      <h3>${L("Прописи", "Writing practice")}</h3>
+      <p class="sub" style="margin:-4px 0 8px">${L("Выберите слово из пройденных уроков. Сначала обводите силуэт, затем попробуйте писать по памяти и проверьте аккуратность.", "Choose a word from completed lessons. First trace the outline, then try writing from memory and check neatness.")}</p>
       <div class="write-controls">
         <select id="writeSelect" class="secondary" style="max-width:100%">${options}</select>
-        <button class="secondary" id="writeClear">Очистить</button>
+        <button class="secondary" id="writeClear">${L("Очистить", "Clear")}</button>
       </div>
       <div class="write-mode-row">
-        <button class="write-mode-btn ${writeMode === "trace" ? "active" : ""}" data-wmode="trace">Обводка</button>
-        <button class="write-mode-btn ${writeMode === "memory" ? "active" : ""}" data-wmode="memory">По памяти</button>
+        <button class="write-mode-btn ${writeMode === "trace" ? "active" : ""}" data-wmode="trace">${L("Обводка", "Trace")}</button>
+        <button class="write-mode-btn ${writeMode === "memory" ? "active" : ""}" data-wmode="memory">${L("По памяти", "From memory")}</button>
       </div>
       <div class="write-canvas-grid" id="writeCanvasGrid"></div>
       <div class="write-actions">
-        <button class="primary" id="writeCheck">Проверить аккуратность</button>
+        <button class="primary" id="writeCheck">${L("Проверить аккуратность", "Check neatness")}</button>
       </div>
       <div class="feedback" id="writeFeedback"></div>
     </div>
@@ -426,7 +534,6 @@ function renderWritingTab(box) {
   const grid = $("writeCanvasGrid");
   const feedbackEl = $("writeFeedback");
   const SIZE = 240;
-
   let charBoxes = [];
 
   function drawGridAndGuide(bgCtx, char, showGuide) {
@@ -443,9 +550,7 @@ function renderWritingTab(box) {
     bgCtx.moveTo(w, 0); bgCtx.lineTo(0, h);
     bgCtx.stroke();
     bgCtx.setLineDash([]);
-
     if (!showGuide) return;
-
     bgCtx.font = `bold 175px ${WRITE_FONT}`;
     bgCtx.textAlign = "center";
     bgCtx.textBaseline = "middle";
@@ -621,19 +726,19 @@ function renderWritingTab(box) {
 
     if (empty) {
       feedbackEl.style.color = "var(--green)";
-      feedbackEl.textContent = "Напишите иероглиф в квадрате, а затем нажмите «Проверить».";
+      feedbackEl.textContent = L("Напишите иероглиф в квадрате, а затем нажмите «Проверить».", "Write the character in the box, then press “Check”.");
       return;
     }
 
     const avg = Math.round(results.reduce((s, x) => s + x, 0) / results.length);
     let msg = "";
-    if (avg >= 85) msg = "Отлично! Очень аккуратно и точно.";
-    else if (avg >= 70) msg = "Хорошо! Попробуйте ещё чуть точнее следовать контуру.";
-    else if (avg >= 50) msg = "Неплохо, но старайтесь не выходить за силуэт и прописывать все части.";
-    else msg = "Пока далеко от образца — очистите и попробуйте ещё раз, следя за контуром.";
+    if (avg >= 85) msg = L("Отлично! Очень аккуратно и точно.", "Excellent! Very neat and accurate.");
+    else if (avg >= 70) msg = L("Хорошо! Попробуйте ещё чуть точнее следовать контуру.", "Good! Try to follow the outline a little more precisely.");
+    else if (avg >= 50) msg = L("Неплохо, но старайтесь не выходить за силуэт и прописывать все части.", "Not bad, but try to stay within the outline and write all parts.");
+    else msg = L("Пока далеко от образца — очистите и попробуйте ещё раз, следя за контуром.", "Still far from the sample — clear and try again, following the outline.");
 
     feedbackEl.style.color = "var(--green)";
-    feedbackEl.textContent = `Точность: ${avg}% — ${msg}`;
+    feedbackEl.textContent = `${L("Точность:", "Accuracy:")} ${avg}% — ${msg}`;
   }
 
   select.onchange = () => {
@@ -673,32 +778,37 @@ function renderDictResults() {
   const groups = [];
   let totalKnown = 0;
   known.forEach(idx => {
-    const words = data[lessons[idx].kind].words || [];
+    const kind = lessons[idx].kind;
+    const words = data[kind].words || [];
     totalKnown += words.length;
     if (dictLessonFilter !== "all" && dictLessonFilter !== idx) return;
     const list = words.filter(w => {
-      const hay = (w[0] + " " + w[1] + " " + w[2]).toLowerCase();
+      const meaning = wordMeaning(kind, w);
+      const hay = (w[0] + " " + w[1] + " " + meaning).toLowerCase();
       return !q || hay.includes(q);
     });
-    if (list.length) groups.push({ idx, words: list });
+    if (list.length) groups.push({ idx, kind, words: list });
   });
 
   const shown = groups.reduce((s, g) => s + g.words.length, 0);
-  count.textContent = `Показано: ${shown} из ${totalKnown} слов из ${known.length} пройденных уроков`;
+  count.textContent = L(
+    `Показано: ${shown} из ${totalKnown} слов из ${known.length} пройденных уроков`,
+    `Showing: ${shown} of ${totalKnown} words from ${known.length} completed lessons`
+  );
 
   if (!groups.length) {
-    res.innerHTML = `<div class="dict-empty">${totalKnown ? "Ничего не найдено." : "Пройдите первый урок — и его слова появятся здесь."}</div>`;
+    res.innerHTML = `<div class="dict-empty">${totalKnown ? L("Ничего не найдено.", "Nothing found.") : L("Пройдите первый урок — и его слова появятся здесь.", "Complete the first lesson — and its words will appear here.")}</div>`;
     return;
   }
 
   res.innerHTML = groups.map(g => `
-    <div class="grammar-lesson">Урок ${g.idx + 1} · ${lessons[g.idx].title}</div>
+    <div class="grammar-lesson">${L(`Урок ${g.idx + 1}`, `Lesson ${g.idx + 1}`)} · ${getLessonTitle(g.idx)}</div>
     ${g.words.map(w => `
       <div class="dict-row">
         <span class="hanzi">${w[0]}</span>
         <span class="pinyin">${w[1]}</span>
-        <span class="dict-ru">${w[2]}</span>
-        <span class="dict-lesson">Урок ${g.idx + 1}</span>
+        <span class="dict-ru">${wordMeaning(g.kind, w)}</span>
+        <span class="dict-lesson">${L(`Урок ${g.idx + 1}`, `Lesson ${g.idx + 1}`)}</span>
         <button class="play" data-say="${w[0]}">▶</button>
       </div>
     `).join("")}
@@ -709,32 +819,36 @@ function renderDictResults() {
 function renderDictionaryTab(box) {
   const known = getKnownLessons();
   if (!known.length) {
-    box.innerHTML = emptyTabHtml("Словарь", "Пройдите первый урок — и его слова автоматически появятся в словаре.");
+    box.innerHTML = emptyTabHtml(
+      L("Словарь", "Dictionary"),
+      L("Пройдите первый урок — и его слова автоматически появятся в словаре.",
+        "Complete the first lesson — and its words will appear in the dictionary automatically.")
+    );
     return;
   }
   const totalKnown = known.reduce((s, idx) => s + (data[lessons[idx].kind].words || []).length, 0);
   if (dictLessonFilter !== "all" && !known.includes(dictLessonFilter)) dictLessonFilter = "all";
 
   const chips = [
-    `<button class="dict-chip ${dictLessonFilter === "all" ? "active" : ""}" data-dict-lesson="all">Все уроки (${totalKnown})</button>`,
+    `<button class="dict-chip ${dictLessonFilter === "all" ? "active" : ""}" data-dict-lesson="all">${L(`Все уроки (${totalKnown})`, `All lessons (${totalKnown})`)}</button>`,
     ...lessons.map((l, idx) => {
       const isKnown = known.includes(idx);
       const count = (data[l.kind].words || []).length;
       if (isKnown) {
-        return `<button class="dict-chip ${dictLessonFilter === idx ? "active" : ""}" data-dict-lesson="${idx}">Урок ${idx + 1} (${count})</button>`;
+        return `<button class="dict-chip ${dictLessonFilter === idx ? "active" : ""}" data-dict-lesson="${idx}">${L(`Урок ${idx + 1} (${count})`, `Lesson ${idx + 1} (${count})`)}</button>`;
       }
-      return `<button class="dict-chip locked" disabled>🔒 Урок ${idx + 1}</button>`;
+      return `<button class="dict-chip locked" disabled>🔒 ${L(`Урок ${idx + 1}`, `Lesson ${idx + 1}`)}</button>`;
     })
   ].join("");
 
   box.innerHTML = `<div class="extra-wrap"><div class="numbers-card">
-    <h3>Словарь</h3>
-    <p class="sub" style="margin:-4px 0 6px">Слова из пройденных уроков добавляются сюда автоматически. Ищите по иероглифам, пиньиню или переводу.</p>
-    <input class="translation-input" id="dictInput" placeholder="Например: 你好, nǐ, привет..." value="${escapeAttr(dictQuery)}">
+    <h3>${L("Словарь", "Dictionary")}</h3>
+    <p class="sub" style="margin:-4px 0 6px">${L("Слова из пройденных уроков добавляются сюда автоматически. Ищите по иероглифам, пиньиню или переводу.", "Words from completed lessons are added here automatically. Search by characters, pinyin or translation.")}</p>
+    <input class="translation-input" id="dictInput" placeholder="${L("Например: 你好, nǐ, привет...", "For example: 你好, nǐ, hello...")}" value="${escapeAttr(dictQuery)}">
     <div class="dict-filters">${chips}</div>
     <div class="sub" id="dictCount"></div>
     <div class="dict-results" id="dictResults"></div>
-    ${known.length < lessons.length ? `<div class="note" style="margin-top:12px"><b>Словарь растёт:</b> после прохождения каждого нового урока его слова автоматически добавляются сюда.</div>` : ""}
+    ${known.length < lessons.length ? `<div class="note" style="margin-top:12px">${L("<b>Словарь растёт:</b> после прохождения каждого нового урока его слова автоматически добавляются сюда.", "<b>The dictionary grows:</b> after completing each new lesson, its words are added here automatically.")}</div>` : ""}
   </div></div>`;
 
   const input = $("dictInput");
@@ -779,17 +893,24 @@ function renderHome() {
   const dc = state.doneLessons.length + state.doneCheckpoints.length;
   const pct = total ? Math.round(dc / total * 100) : 0;
 
+  $("lblProgress").textContent = L("Прогресс", "Progress");
+  $("lblDaily").textContent = L("Слово дня", "Word of the day");
+  $("lblLastScore").textContent = L("Последний тест", "Last test");
+  $("resetBtn").textContent = L("Сбросить прогресс", "Reset progress");
+
   $("progressPct").textContent = pct + "%";
   $("homeProgressBar").style.width = pct + "%";
-  $("progressDetails").textContent = `${dc} из ${total}`;
-  $("progressBreakdown").textContent =
-    `Уроки ${state.doneLessons.length}/${lessons.length} · К/Р ${state.doneCheckpoints.length}/${totalCheckpoints}`;
+  $("progressDetails").textContent = L(`${dc} из ${total}`, `${dc} of ${total}`);
+  $("progressBreakdown").textContent = L(
+    `Уроки ${state.doneLessons.length}/${lessons.length} · К/Р ${state.doneCheckpoints.length}/${totalCheckpoints}`,
+    `Lessons ${state.doneLessons.length}/${lessons.length} · Tests ${state.doneCheckpoints.length}/${totalCheckpoints}`
+  );
   $("lastScoreMini").textContent = state.lastScore || "—";
 
   const w = getDailyWord();
   $("dailyHanzi").textContent = w.hanzi;
   $("dailyPinyin").textContent = w.pinyin;
-  $("dailyMeaning").textContent = w.meaning;
+  $("dailyMeaning").textContent = getWordMeaningByHanzi(w.hanzi, w.meaning);
   $("dailyPlay").onclick = () => speak(w.hanzi);
 
   renderHomeTabs();
@@ -802,7 +923,12 @@ function renderHome() {
   $("courseSection").style.display = isCourse ? "block" : "none";
   $("numbersSection").style.display = isNumbers ? "block" : "none";
   $("extraSection").style.display = isExtra ? "block" : "none";
-  $("courseFooter").style.display = isCourse ? "block" : "none";
+  const footer = $("courseFooter");
+  footer.style.display = isCourse ? "block" : "none";
+  footer.textContent = L(
+    "Учебный помощник по структуре тома 1 · Диалоги из «新实用汉语课本» (3-е изд., Beijing Language and Culture University Press).",
+    "Study helper based on Volume 1 · Dialogues from “New Practical Chinese Reader” (3rd ed., Beijing Language and Culture University Press)."
+  );
 
   if (isNumbers) {
     renderNumbersStudy();
@@ -823,17 +949,17 @@ function renderHome() {
     if (it.type === "lesson") {
       const cn = getLessonCn(it.idx);
       num = String(it.idx + 1).padStart(2, "0");
-      titleHtml = `${cn.hanzi} · Урок ${it.idx + 1}`;
+      titleHtml = `${cn.hanzi} · ${L("Урок", "Lesson")} ${it.idx + 1}`;
       pyHtml = `<div class="item-sub-py">${cn.pinyin}</div>`;
-      subHtml = it.title;
+      subHtml = getLessonTitle(it.idx);
     } else {
       num = "К/Р";
-      titleHtml = it.name;
-      subHtml = it.desc;
+      titleHtml = getCheckpointName(it.lessonIndices);
+      subHtml = getCheckpointDesc(it.lessonIndices);
     }
 
     const badge = complete
-      ? `<span class="done-badge">${it.type === "lesson" ? "Урок пройден ✓" : "Пройдена ✓"}</span>`
+      ? `<span class="done-badge">${it.type === "lesson" ? L("Урок пройден ✓", "Lesson completed ✓") : L("Пройдена ✓", "Completed ✓")}</span>`
       : "";
     return `<button class="course-item ${it.type === "checkpoint" ? "checkpoint" : ""} ${complete ? "completed" : ""}" data-i="${i}">
       <span class="item-num">${num}</span>
@@ -867,18 +993,25 @@ function renderItem() {
     const d = data[l.kind];
     const lp = getLP(l.kind);
     const done = state.doneLessons.includes(item.idx);
+    const translated = hasEnglishLesson(l.kind);
+    const fallbackNote = (getLang() === "en" && !translated)
+      ? `<div class="note"><b>English translation notice:</b> English materials for this lesson are not ready yet — showing Russian for now.</div>`
+      : "";
 
-    $("lessonKicker").textContent = `МОДУЛЬ ${String(item.idx + 1).padStart(2, "0")}`;
-    $("lessonTitle").textContent = l.title;
-    $("lessonDesc").textContent = l.desc;
+    $("lessonKicker").textContent = L(`МОДУЛЬ ${String(item.idx + 1).padStart(2, "0")}`, `MODULE ${String(item.idx + 1).padStart(2, "0")}`);
+    $("lessonTitle").textContent = getLessonTitle(item.idx);
+    $("lessonDesc").textContent = getLessonDesc(item.idx);
     $("lessonStatus").textContent = done
-      ? "Урок пройден ✓"
-      : `Пройдено этапов: ${[lp.dialogViewed, lp.vocabViewed, lp.quizDone].filter(Boolean).length}/3`;
+      ? L("Урок пройден ✓", "Lesson completed ✓")
+      : L(
+          `Пройдено этапов: ${[lp.dialogViewed, lp.vocabViewed, lp.quizDone].filter(Boolean).length}/3`,
+          `Stages done: ${[lp.dialogViewed, lp.vocabViewed, lp.quizDone].filter(Boolean).length}/3`
+        );
 
     const stages = [
-      { id: "dialog", label: "Диалоги", done: lp.dialogViewed },
-      { id: "vocab", label: "Слова", done: lp.vocabViewed },
-      { id: "quiz", label: "Тест", done: lp.quizDone }
+      { id: "dialog", label: L("Диалоги", "Dialogues"), done: lp.dialogViewed },
+      { id: "vocab", label: L("Слова", "Words"), done: lp.vocabViewed },
+      { id: "quiz", label: L("Тест", "Test"), done: lp.quizDone }
     ];
     $("lessonTabs").innerHTML = stages.map(s =>
       `<button class="tab ${state.stage === s.id ? "active" : ""}" data-stage="${s.id}">${s.done ? "✓ " : ""}${s.label}</button>`
@@ -894,16 +1027,16 @@ function renderItem() {
     if (state.stage === "dialog") {
       markStage(l.kind, "dialog");
       const allOtherDone = lp.vocabViewed && lp.quizDone;
-      const textsHtml = d.texts.map(txt => `
+      const textsHtml = d.texts.map((txt, tIdx) => `
         <div class="dialog-section">
           <div class="dialog-title">${txt.title}</div>
-          ${txt.lines.map(dl => `
+          ${txt.lines.map((dl, lIdx) => `
             <div class="dialog-line">
               <div class="dialog-speaker">${dl.speaker}</div>
               <div class="dialog-text">
                 <div class="dialog-hanzi">${dl.hanzi}</div>
                 <div class="dialog-py">${dl.pinyin}</div>
-                <div class="dialog-ru">${dl.ru}</div>
+                <div class="dialog-ru">${getDialogLineText(l.kind, tIdx, lIdx, dl)}</div>
               </div>
             </div>
           `).join("")}
@@ -911,17 +1044,18 @@ function renderItem() {
       `).join("");
 
       c.innerHTML = `
-        <div class="note"><b>Диалоги урока.</b> Прочитайте оба текста вслух, следя за пиньинем и переводом.</div>
+        ${fallbackNote}
+        <div class="note"><b>${L("Диалоги урока.", "Lesson dialogues.")}</b> ${L("Прочитайте оба текста вслух, следя за пиньинем и переводом.", "Read both texts aloud, following pinyin and translation.")}</div>
         ${textsHtml}
         <div style="margin-top:14px;text-align:right">
           ${allOtherDone
-            ? `<button class="primary" id="finishLessonBtn">Завершить урок и вернуться к списку ✓</button>`
-            : `<button class="secondary" id="goVocabBtn">Далее: Слова →</button>`}
+            ? `<button class="primary" id="finishLessonBtn">${L("Завершить урок и вернуться к списку ✓", "Finish lesson and return to list ✓")}</button>`
+            : `<button class="secondary" id="goVocabBtn">${L("Далее: Слова →", "Next: Words →")}</button>`}
         </div>`;
       if (allOtherDone) {
         $("finishLessonBtn").onclick = () => {
           completeLessonIfReady(item.idx);
-          goHome(done ? "Урок повторён ✓" : `Урок ${item.idx + 1} пройден! ✓`);
+          goHome(done ? L("Урок повторён ✓", "Lesson reviewed ✓") : L(`Урок ${item.idx + 1} пройден! ✓`, `Lesson ${item.idx + 1} completed! ✓`));
         };
       } else {
         $("goVocabBtn").onclick = () => {
@@ -936,23 +1070,24 @@ function renderItem() {
       markStage(l.kind, "vocab");
       const allOtherDone = lp.dialogViewed && lp.quizDone;
       c.innerHTML = `
-        <div class="note"><b>Новые слова урока.</b> Прослушайте произношение и запомните иероглифы.</div>
+        ${fallbackNote}
+        <div class="note"><b>${L("Новые слова урока.", "New words for this lesson.")}</b> ${L("Прослушайте произношение и запомните иероглифы.", "Listen to pronunciation and memorize the characters.")}</div>
         <table class="vocab">
-          <thead><tr><th>Иероглиф</th><th>Пиньинь</th><th>Значение</th><th></th></tr></thead>
+          <thead><tr><th>${L("Иероглиф", "Character")}</th><th>${L("Пиньинь", "Pinyin")}</th><th>${L("Значение", "Meaning")}</th><th></th></tr></thead>
           <tbody>${d.words.map(w => `
-            <tr><td class="hanzi">${w[0]}</td><td class="pinyin">${w[1]}</td><td>${w[2]}</td>
+            <tr><td class="hanzi">${w[0]}</td><td class="pinyin">${w[1]}</td><td>${wordMeaning(l.kind, w)}</td>
             <td><button class="play" data-say="${w[0]}">▶</button></td></tr>
           `).join("")}</tbody>
         </table>
         <div style="margin-top:16px;text-align:right">
           ${allOtherDone
-            ? `<button class="primary" id="finishLessonBtn">Завершить урок и вернуться к списку ✓</button>`
-            : `<button class="secondary" id="goQuizBtn">Далее: Тест →</button>`}
+            ? `<button class="primary" id="finishLessonBtn">${L("Завершить урок и вернуться к списку ✓", "Finish lesson and return to list ✓")}</button>`
+            : `<button class="secondary" id="goQuizBtn">${L("Далее: Тест →", "Next: Test →")}</button>`}
         </div>`;
       if (allOtherDone) {
         $("finishLessonBtn").onclick = () => {
           completeLessonIfReady(item.idx);
-          goHome(done ? "Урок повторён ✓" : `Урок ${item.idx + 1} пройден! ✓`);
+          goHome(done ? L("Урок повторён ✓", "Lesson reviewed ✓") : L(`Урок ${item.idx + 1} пройден! ✓`, `Lesson ${item.idx + 1} completed! ✓`));
         };
       } else {
         $("goQuizBtn").onclick = () => {
@@ -971,37 +1106,39 @@ function renderItem() {
         const passed = !!qs.passed;
         if (!passed) {
           c.innerHTML = `
+            ${fallbackNote}
             <div class="note">
-              <h3>Тест не сдан</h3>
-              <p>Правильных ответов: <b>${qs.correct} из ${total}</b>.</p>
-              <p>Нужно не меньше <b>${passThreshold(total)}</b> (70%). Урок пока не засчитан.</p>
+              <h3>${L("Тест не сдан", "Test not passed")}</h3>
+              <p>${L(`Правильных ответов: <b>${qs.correct} из ${total}</b>.`, `Correct answers: <b>${qs.correct} of ${total}</b>.`)}</p>
+              <p>${L(`Нужно не меньше <b>${passThreshold(total)}</b> (70%). Урок пока не засчитан.`, `You need at least <b>${passThreshold(total)}</b> (70%). This lesson is not completed yet.`)}</p>
               <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="primary" id="again">Пройти тест ещё раз</button>
-                <button class="secondary" id="backFromQuiz">Вернуться к списку</button>
+                <button class="primary" id="again">${L("Пройти тест ещё раз", "Retake test")}</button>
+                <button class="secondary" id="backFromQuiz">${L("Вернуться к списку", "Back to list")}</button>
               </div>
             </div>`;
           $("again").onclick = () => { resetLessonQuiz(item.idx); render(); };
           $("backFromQuiz").onclick = () => goHome();
         } else {
           const missing = [];
-          if (!lp.dialogViewed) missing.push(["dialog","Диалоги"]);
-          if (!lp.vocabViewed) missing.push(["vocab","Слова"]);
+          if (!lp.dialogViewed) missing.push(["dialog", L("Диалоги", "Dialogues")]);
+          if (!lp.vocabViewed) missing.push(["vocab", L("Слова", "Words")]);
           c.innerHTML = `
+            ${fallbackNote}
             <div class="note">
-              <h3>Тест сдан!</h3>
-              <p>Ваш результат: <b>${qs.correct} из ${total}</b>.</p>
+              <h3>${L("Тест сдан!", "Test passed!")}</h3>
+              <p>${L(`Ваш результат: <b>${qs.correct} из ${total}</b>.`, `Your score: <b>${qs.correct} of ${total}</b>.`)}</p>
               ${done
-                ? "<p><b>Урок пройден ✓</b></p>"
+                ? `<p><b>${L("Урок пройден ✓", "Lesson completed ✓")}</b></p>`
                 : missing.length
-                  ? `<p>Чтобы урок засчитался, осталось завершить этапы: ${missing.map(m => m[1]).join(", ")}.</p>
+                  ? `<p>${L(`Чтобы урок засчитался, осталось завершить этапы: ${missing.map(m => m[1]).join(", ")}.`, `To complete this lesson, finish the stages: ${missing.map(m => m[1]).join(", ")}.`)}</p>
                      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-                       ${missing.map(m => `<button class="primary" data-miss="${m[0]}">Перейти: ${m[1]}</button>`).join("")}
-                       <button class="secondary" id="forceFinishBtn">Засчитать все этапы и завершить</button>
+                       ${missing.map(m => `<button class="primary" data-miss="${m[0]}">${L(`Перейти: ${m[1]}`, `Go to: ${m[1]}`)}</button>`).join("")}
+                       <button class="secondary" id="forceFinishBtn">${L("Засчитать все этапы и завершить", "Mark all stages done and finish")}</button>
                      </div>`
-                  : "<p><b>Урок пройден ✓</b></p>"}
+                  : `<p><b>${L("Урок пройден ✓", "Lesson completed ✓")}</b></p>`}
               <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-                <button class="secondary" id="again">Пройти тест ещё раз</button>
-                <button class="primary" id="backFromQuiz">Вернуться к списку</button>
+                <button class="secondary" id="again">${L("Пройти тест ещё раз", "Retake test")}</button>
+                <button class="primary" id="backFromQuiz">${L("Вернуться к списку", "Back to list")}</button>
               </div>
             </div>`;
           document.querySelectorAll("[data-miss]").forEach(b => b.onclick = () => {
@@ -1014,14 +1151,14 @@ function renderItem() {
             forceBtn.onclick = () => {
               lp.dialogViewed = true; lp.vocabViewed = true; lp.quizDone = true;
               completeLessonIfReady(item.idx);
-              goHome(`Урок ${item.idx + 1} пройден! ✓`);
+              goHome(L(`Урок ${item.idx + 1} пройден! ✓`, `Lesson ${item.idx + 1} completed! ✓`));
             };
           }
           $("again").onclick = () => { resetLessonQuiz(item.idx); render(); };
           $("backFromQuiz").onclick = () => goHome();
         }
       } else {
-        renderQuizBlock(c, qs.questions, qs, "Завершить урок →", () => {
+        renderQuizBlock(c, qs.questions, qs, L("Завершить урок →", "Finish lesson →"), () => {
           const totalNow = qs.questions.length;
           const passed = qs.correct >= passThreshold(totalNow);
           qs.completed = true;
@@ -1032,7 +1169,7 @@ function renderItem() {
             saveSession();
             if (isLessonComplete(l.kind)) {
               completeLessonIfReady(item.idx);
-              goHome(done ? "Урок повторён ✓" : `Урок ${item.idx + 1} пройден! ✓`);
+              goHome(done ? L("Урок повторён ✓", "Lesson reviewed ✓") : L(`Урок ${item.idx + 1} пройден! ✓`, `Lesson ${item.idx + 1} completed! ✓`));
             } else {
               render();
             }
@@ -1041,7 +1178,7 @@ function renderItem() {
             saveSession();
             render();
           }
-        });
+        }, fallbackNote);
       }
     }
 
@@ -1053,23 +1190,30 @@ function renderItem() {
   const qs = getCPState(item);
   const total = qs.questions.length;
   const done = state.doneCheckpoints.includes(item.cpNum);
+  const cpTranslated = isCheckpointTranslated(item.lessonIndices);
+  const cpNote = (getLang() === "en" && !cpTranslated)
+    ? `<div class="note"><b>English translation notice:</b> Some questions for this checkpoint are still in Russian.</div>`
+    : "";
 
-  $("lessonKicker").textContent = `КОНТРОЛЬНАЯ ${item.cpNum} ИЗ ${totalCheckpoints}`;
-  $("lessonTitle").textContent = item.title;
-  $("lessonDesc").textContent = item.desc;
-  $("lessonStatus").textContent = done ? "Пройдена ✓" : `Вопрос ${Math.min(qs.idx + 1, total)} из ${total}`;
+  $("lessonKicker").textContent = L(`КОНТРОЛЬНАЯ ${item.cpNum} ИЗ ${totalCheckpoints}`, `CHECKPOINT ${item.cpNum} OF ${totalCheckpoints}`);
+  $("lessonTitle").textContent = getCheckpointName(item.lessonIndices);
+  $("lessonDesc").textContent = getCheckpointDesc(item.lessonIndices);
+  $("lessonStatus").textContent = done
+    ? L("Пройдена ✓", "Completed ✓")
+    : L(`Вопрос ${Math.min(qs.idx + 1, total)} из ${total}`, `Question ${Math.min(qs.idx + 1, total)} of ${total}`);
   $("lessonTabs").innerHTML = "";
 
   if (qs.completed) {
     if (!qs.passed) {
       c.innerHTML = `
+        ${cpNote}
         <div class="note">
-          <h3>Контрольная не сдана</h3>
-          <p>Правильных ответов: <b>${qs.correct} из ${total}</b>.</p>
-          <p>Нужно не меньше <b>${passThreshold(total)}</b> (70%). Контрольная пока не засчитана.</p>
+          <h3>${L("Контрольная не сдана", "Checkpoint not passed")}</h3>
+          <p>${L(`Правильных ответов: <b>${qs.correct} из ${total}</b>.`, `Correct answers: <b>${qs.correct} of ${total}</b>.`)}</p>
+          <p>${L(`Нужно не меньше <b>${passThreshold(total)}</b> (70%). Контрольная пока не засчитана.`, `You need at least <b>${passThreshold(total)}</b> (70%). This checkpoint is not completed yet.`)}</p>
           <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-            <button class="primary" id="againCp">Пройти заново</button>
-            <button class="secondary" id="backFromCp">Вернуться к списку</button>
+            <button class="primary" id="againCp">${L("Пройти заново", "Retake")}</button>
+            <button class="secondary" id="backFromCp">${L("Вернуться к списку", "Back to list")}</button>
           </div>
         </div>`;
       $("againCp").onclick = () => {
@@ -1082,13 +1226,14 @@ function renderItem() {
     }
 
     c.innerHTML = `
+      ${cpNote}
       <div class="note">
-        <h3>Контрольная завершена!</h3>
-        <p>Ваш балл: <b>${qs.correct} из ${total}</b></p>
-        <p><b>Пройдена ✓</b></p>
+        <h3>${L("Контрольная завершена!", "Checkpoint completed!")}</h3>
+        <p>${L(`Ваш балл: <b>${qs.correct} из ${total}</b>`, `Your score: <b>${qs.correct} of ${total}</b>`)}</p>
+        <p><b>${L("Пройдена ✓", "Completed ✓")}</b></p>
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="secondary" id="againCp">Пройти заново</button>
-          <button class="primary" id="backFromCp">Вернуться к списку</button>
+          <button class="secondary" id="againCp">${L("Пройти заново", "Retake")}</button>
+          <button class="primary" id="backFromCp">${L("Вернуться к списку", "Back to list")}</button>
         </div>
       </div>`;
     $("againCp").onclick = () => {
@@ -1100,7 +1245,7 @@ function renderItem() {
     return;
   }
 
-  renderQuizBlock(c, qs.questions, qs, "Завершить контрольную →", () => {
+  renderQuizBlock(c, qs.questions, qs, L("Завершить контрольную →", "Finish checkpoint →"), () => {
     const totalNow = qs.questions.length;
     const passed = qs.correct >= passThreshold(totalNow);
     qs.completed = true;
@@ -1112,16 +1257,16 @@ function renderItem() {
       }
       state.lastScore = `${qs.correct}/${totalNow}`;
       saveSession();
-      goHome(`Контрольная ${item.cpNum} пройдена! Балл: ${qs.correct} из ${totalNow} ✓`);
+      goHome(L(`Контрольная ${item.cpNum} пройдена! Балл: ${qs.correct} из ${totalNow} ✓`, `Checkpoint ${item.cpNum} completed! Score: ${qs.correct} of ${totalNow} ✓`));
     } else {
       saveSession();
       render();
     }
-  });
+  }, cpNote);
 }
 
 /* ---------- Блок теста ---------- */
-function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
+function renderQuizBlock(container, questions, qs, finishLabel, onFinish, topNote = "") {
   const display = getDisplayQuestions(qs, questions);
   const total = display.length;
   const q = display[qs.idx % total];
@@ -1136,15 +1281,15 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
         `<button class="answer" data-a="${i}">${a}</button>`
       ).join("")}</div>
       <div class="feedback" id="feedback"></div>
-      <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>`;
+      <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : L("Следующий вопрос →", "Next question →")}</button>`;
   } else if (q.type === "write") {
     body = `
       <div class="quiz-q">${q.prompt}</div>
-      <div class="sub">Подсказка: ${q.hint || ""}</div>
-      <input class="translation-input" id="writeInput" placeholder="Введите китайское предложение...">
-      <button class="primary" id="checkWrite">Проверить</button>
+      <div class="sub">${L("Подсказка:", "Hint:")} ${q.hint || ""}</div>
+      <input class="translation-input" id="writeInput" placeholder="${L("Введите китайское предложение...", "Type the Chinese sentence...")}">
+      <button class="primary" id="checkWrite">${L("Проверить", "Check")}</button>
       <div class="feedback" id="feedback"></div>
-      <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>`;
+      <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : L("Следующий вопрос →", "Next question →")}</button>`;
   } else if (q.type === "build") {
     body = `
       <div class="quiz-q">${q.prompt}</div>
@@ -1154,16 +1299,17 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       </div>
       <div class="feedback" id="feedback"></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-        <button class="primary" id="checkBuild">Проверить</button>
-        <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : "Следующий вопрос →"}</button>
+        <button class="primary" id="checkBuild">${L("Проверить", "Check")}</button>
+        <button class="primary" id="nextQ" style="display:none">${isLast ? finishLabel : L("Следующий вопрос →", "Next question →")}</button>
       </div>`;
   }
 
   container.innerHTML = `
-    <div class="eyebrow">ТЕСТ · ВОПРОС ${qs.idx + 1} ИЗ ${total}</div>
+    ${topNote}
+    <div class="eyebrow">${L(`ТЕСТ · ВОПРОС ${qs.idx + 1} ИЗ ${total}`, `TEST · QUESTION ${qs.idx + 1} OF ${total}`)}</div>
     <div class="progress" style="margin:10px 0 16px"><i style="width:${((qs.idx + 1) / total) * 100}%"></i></div>
     ${body}
-    <div class="sub" style="margin-top:12px">Правильных ответов: ${qs.correct}</div>`;
+    <div class="sub" style="margin-top:12px">${L("Правильных ответов:", "Correct answers:")} ${qs.correct}</div>`;
 
   const nextHandler = () => {
     if (isLast) {
@@ -1228,7 +1374,7 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       const exp = norm(q.expected);
       let ok = val === exp;
       if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
-      feedbackEl.textContent = ok ? "Верно!" : "Не совсем. Правильный ответ: " + q.expected;
+      feedbackEl.textContent = ok ? L("Верно!", "Correct!") : `${L("Не совсем. Правильный ответ: ", "Not quite. Correct answer: ")}${q.expected}`;
       nextBtn.style.display = "inline-block";
       nextBtn.onclick = nextHandler;
     } else {
@@ -1246,7 +1392,7 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
         selEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
         tilesEl.querySelectorAll(".build-tile").forEach(b => b.disabled = true);
         checkBtn.style.display = "none";
-        feedbackEl.textContent = ok ? "Верно!" : "Не совсем. Правильный ответ: " + q.expected;
+        feedbackEl.textContent = ok ? L("Верно!", "Correct!") : `${L("Не совсем. Правильный ответ: ", "Not quite. Correct answer: ")}${q.expected}`;
         nextBtn.style.display = "inline-block";
         nextBtn.onclick = nextHandler;
       };
@@ -1264,7 +1410,9 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
         if (sel) sel.classList.add(qs.selected === q.answer ? "correct" : "wrong");
       }
       document.querySelectorAll("[data-a]")[q.answer].classList.add("correct");
-      $("feedback").textContent = qs.selected === q.answer ? "Верно!" : "Не совсем. Правильный ответ подсвечен зелёным.";
+      $("feedback").textContent = qs.selected === q.answer
+        ? L("Верно!", "Correct!")
+        : L("Не совсем. Правильный ответ подсвечен зелёным.", "Not quite. The correct answer is highlighted in green.");
     } else {
       $("writeInput").disabled = true;
       $("checkWrite").style.display = "none";
@@ -1272,7 +1420,9 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       const exp = norm(q.expected);
       let ok = val === exp;
       if (!ok && q.alt) ok = q.alt.some(a => norm(a) === val);
-      $("feedback").textContent = ok ? "Верно!" : "Не совсем. Ожидаемый ответ: " + q.expected;
+      $("feedback").textContent = ok
+        ? L("Верно!", "Correct!")
+        : `${L("Не совсем. Ожидаемый ответ: ", "Not quite. Expected answer: ")}${q.expected}`;
     }
     $("nextQ").style.display = "inline-block";
     $("nextQ").onclick = nextHandler;
@@ -1289,7 +1439,9 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       document.querySelectorAll("[data-a]").forEach(x => x.disabled = true);
       b.classList.add(ok ? "correct" : "wrong");
       if (!ok) document.querySelectorAll("[data-a]")[q.answer].classList.add("correct");
-      $("feedback").textContent = ok ? "Верно!" : "Не совсем. Правильный ответ подсвечен зелёным.";
+      $("feedback").textContent = ok
+        ? L("Верно!", "Correct!")
+        : L("Не совсем. Правильный ответ подсвечен зелёным.", "Not quite. The correct answer is highlighted in green.");
       $("nextQ").style.display = "inline-block";
       $("nextQ").onclick = nextHandler;
     });
@@ -1306,7 +1458,9 @@ function renderQuizBlock(container, questions, qs, finishLabel, onFinish) {
       saveSession();
       $("writeInput").disabled = true;
       $("checkWrite").style.display = "none";
-      $("feedback").textContent = ok ? "Верно!" : "Не совсем. Ожидаемый ответ: " + q.expected;
+      $("feedback").textContent = ok
+        ? L("Верно!", "Correct!")
+        : `${L("Не совсем. Ожидаемый ответ: ", "Not quite. Expected answer: ")}${q.expected}`;
       $("nextQ").style.display = "inline-block";
       $("nextQ").onclick = nextHandler;
     };
@@ -1328,11 +1482,14 @@ function render() {
 
 $("backBtn").onclick = () => goHome();
 
+const langBtn = $("langToggle");
+if (langBtn) langBtn.onclick = () => toggleLang();
+
 const themeBtn = $("themeToggle");
 if (themeBtn) themeBtn.onclick = () => toggleTheme();
 
 $("resetBtn").onclick = () => {
-  if (!confirm("Сбросить весь прогресс? Это действие нельзя отменить.")) return;
+  if (!confirm(L("Сбросить весь прогресс? Это действие нельзя отменить.", "Reset all progress? This cannot be undone."))) return;
   state = defaultState();
   numQuiz = null;
   pinyinQuiz = null;
@@ -1346,4 +1503,5 @@ $("resetBtn").onclick = () => {
 };
 
 applyTheme(getSavedTheme());
+applyLang();
 render();
